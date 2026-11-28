@@ -1,4 +1,4 @@
-{ pkgs, kandoPkgs, lib, config, ... }:
+{ pkgs, kandoPkgs, subscopePkg, lib, config, ... }:
 let
   codexFontFamily = "PlemolJP Console NF";
 
@@ -68,8 +68,31 @@ in
     PIP_CERT = "/etc/ssl/certs/ca-certificates.crt";
   };
 
+  # subscope:開発系サブスクのクオータの使い方を測る。消費率は窓ごとの余りを見るためにこまめに、
+  # GitHub の API を何十回も呼ぶ Action の artifact と課金の明細はたまに集める。
+  # claude(公式インストーラー版)は ~/.local/bin にあり、gh は subscope の wrapper が持つ。
+  launchd.agents = let
+    subscopeAgent = name: interval: sources: {
+      enable = true;
+      config = {
+        ProgramArguments = [ (lib.getExe subscopePkg) "collect" ] ++ lib.concatMap (s: [ "--only" s ]) sources;
+        StartInterval = interval;
+        RunAtLoad = true;
+        ProcessType = "Background";
+        LowPriorityIO = true;
+        EnvironmentVariables.PATH = "${config.home.homeDirectory}/.local/bin:/usr/bin:/bin";
+        StandardOutPath = "/dev/null";
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/subscope-${name}.log";
+      };
+    };
+  in {
+    subscope-quota = subscopeAgent "quota" 900 [ "claude-usage" "claude" "codex" ];
+    subscope-github = subscopeAgent "github" 21600 [ "actions" "github" ];
+  };
+
   # パッケージ
   home.packages = with pkgs; [
+    subscopePkg
     # Git
     git
     git-lfs

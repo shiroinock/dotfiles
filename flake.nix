@@ -13,9 +13,14 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # 開発系サブスクのクオータの使い方を測る CLI(home.nix で定期的に集める)
+    subscope = {
+      url = "github:shiroinock/subscope";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, nixpkgs-kando, nix-darwin, home-manager, ... }: {
+  outputs = { nixpkgs, nixpkgs-kando, nix-darwin, home-manager, subscope, ... }: {
     darwinConfigurations."MacBook-Air" = nix-darwin.lib.darwinSystem {
       system = "aarch64-darwin";
       modules = [
@@ -25,6 +30,7 @@
           home-manager.useGlobalPkgs = true;
           home-manager.extraSpecialArgs = {
             kandoPkgs = nixpkgs-kando.legacyPackages.aarch64-darwin;
+            subscopePkg = subscope.packages.aarch64-darwin.default;
           };
           home-manager.useUserPackages = true;
           home-manager.backupFileExtension = "backup";
