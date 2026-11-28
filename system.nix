@@ -24,11 +24,16 @@
   # Homebrew（GUI アプリ用）
   homebrew = {
     enable = true;
+    taps = [
+      "stablyai/orca"
+    ];
     casks = [
       "azookey"
       "blender"
       "ghostty"
       "karabiner-elements"
+      # bare "orca" is the unrelated Plotly cask
+      "stablyai/orca/orca"
       "raycast"
     ];
     # Homebrew 7 removed --cleanup used by the pinned nix-darwin module.
