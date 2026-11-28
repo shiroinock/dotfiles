@@ -270,10 +270,11 @@ in
 
   # 設定ファイル
   xdg.configFile."starship.toml".source = ./config/starship.toml;
-  xdg.configFile."karabiner/karabiner.json" = {
-    source = ./config/karabiner/karabiner.json;
-    force = true;
-  };
+  # Karabiner-Elements は GUI から karabiner.json を書き換える(一時ファイルに書いて置き換える)ので、
+  # Nix store の読み取り専用コピーではなく、dotfiles の作業ツリーにあるディレクトリごとリンクする。
+  # GUI で変えた内容はそのまま config/karabiner/ に入り、git で差分を見てコミットできる。
+  xdg.configFile."karabiner".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/config/karabiner";
   xdg.configFile."wezterm/wezterm.lua".source = ./config/wezterm/wezterm.lua;
   xdg.configFile."wezterm/keybinds.lua".source = ./config/wezterm/keybinds.lua;
   home.file."Library/Application Support/com.mitchellh.ghostty/config.ghostty".source =
