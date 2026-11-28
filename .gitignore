@@ -22,3 +22,7 @@ result-*
 *~
 .vscode/
 .idea/
+
+# Karabiner-Elements が作るバックアップ
+config/karabiner/automatic_backups/
+config/karabiner/*.backup
