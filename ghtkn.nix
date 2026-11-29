@@ -5,7 +5,7 @@
 # App は4つ。並びの先頭が既定の App になるので、権限なしの none を先頭に置く(App を指定し忘れた ghtkn exec や、
 # ghtkn の SDK を使う道具は none になり、何もできない)。
 #   none  … 権限なし(決められない gh の操作、shiroinock 以外への書き込み)
-#   read  … gh の読む操作(持ち主を問わない。ほかの持ち主は公開のものだけ読める)
+#   read  … gh の読む操作(持ち主を問わない。ほかの持ち主は公開のものだけ読める)と、subscope の launchd のジョブ
 #   git   … git の push・pull(git_owner で shiroinock のリポジトリの git がこれになる)
 #   write … gh の書く操作(持ち主が shiroinock のとき)
 # トークンは agent に置き、refresh を有効にする。agent は launchd で常駐させ、ログインのたびに
@@ -73,8 +73,9 @@ let
   };
 in
 {
-  # home.nix の自作スクリプト(watch-prs など)が、包みの gh と gh-upstream の設定の場所を使う
-  _module.args.ghtknShared = { inherit gh ghUpstreamConfigDir; };
+  # home.nix の自作スクリプト(watch-prs など)が、包みの gh と gh-upstream の設定の場所を使う。
+  # subscope の launchd のジョブ(home.nix)は、ghtkn と read の App の名前を使う
+  _module.args.ghtknShared = { inherit gh ghUpstreamConfigDir ghtkn appNames; };
 
   home.packages = [ pkgs.ghtkn ghtkn-unlock gh gh-upstream ];
 

@@ -14,11 +14,11 @@ gh と git の GitHub の認証は、[ghtkn](https://github.com/suzuki-shunsuke/
 | App | 使うところ | Repository permissions |
 |---|---|---|
 | `shiroinock/none` | 既定。決められない gh の操作、shiroinock 以外への書き込み | なし |
-| `shiroinock/read` | gh の読む操作 | Contents・Pull requests・Issues・Actions・Checks・Commit statuses・Metadata の Read |
+| `shiroinock/read` | gh の読む操作、subscope の launchd のジョブ | Contents・Pull requests・Issues・Actions・Checks・Commit statuses・Metadata の Read。Account permissions の Plan の Read |
 | `shiroinock/git` | git の fetch・push(`git_owner: shiroinock`) | Contents・Workflows の Read and write、Metadata の Read |
 | `shiroinock/write` | gh の書く操作(持ち主が shiroinock) | Contents・Pull requests・Issues・Actions・Workflows の Read and write、Checks・Commit statuses・Metadata の Read |
 
-- どの App も、Account permissions・Organization permissions は要らない。webhook は切ってよい。
+- Account permissions は read の Plan(Read)だけ。subscope が課金の明細(`GET /users/{user}/settings/billing/usage`)を読むのに要る([GitHub の文書](https://docs.github.com/en/rest/billing/usage)の「Get billing usage report for a user」。App のユーザーのトークンで使える)。ほかの App は Account permissions を持たない。Organization permissions はどの App も要らない。webhook は切ってよい。
 - どの App も「Enable Device Flow」を有効にし、「Expire user authorization tokens」は有効のまま(切ると期限の無いトークンになる)。
 - shiroinock のアカウントに入れる。git と write は **All repositories** で入れる(新しく作ったリポジトリやフォークに自動で入るように)。read も All repositories でよい。none は入れなくてもよい(入れても権限が無い)。
 - read の Commit statuses は、`gh pr checks` がコミットの status も読むため。
@@ -42,6 +42,8 @@ gh と git の GitHub の認証は、[ghtkn](https://github.com/suzuki-shunsuke/
    - `GH_GHTKN_DEBUG=1 gh pr list`(どの App を選んだかが1行出る)
    - `GH_GHTKN_DEBUG=1 gh pr list -R stablyai/orca`(他人の公開リポジトリを read の App で読めるか。読めなければ報告する)
    - `GIT_TRACE=1 git ls-remote https://github.com/shiroinock/<private のリポジトリ> 2>&1 >/dev/null | grep run_command`(`ghtkn-git-credential get` が呼ばれる)
+   - `gh-upstream auth login --expiring` が効いたか:`gh-upstream auth status` でトークンの頭(隠れて出る)が `ghu_` なら期限付き、`gho_` なら期限が無い。`gho_` のままなら報告する(OAuth のトークンは取り消すまで効く)
+   - 課金の明細が read の App のトークンで読めるか:`ghtkn exec -e GH_TOKEN:shiroinock/read -- gh api "users/shiroinock/settings/billing/usage?year=$(date +%Y)&month=$(date +%-m)" --silent && echo ok`(中身は出さない)。あわせて `launchctl kickstart gui/$(id -u)/org.nix-community.home.subscope-github` のあと `~/Library/Logs/subscope-github.log` に失敗が出ていないか。読めなければ、下の「subscope を OAuth に戻す」
 
 ログインのたび(と、`darwin-rebuild switch` で agent が立て直されたとき)に、`ghtkn-unlock` を1回流す。離席のときは `ghtkn agent lock` で閉じられる。
 
@@ -55,10 +57,13 @@ agent がロック中・止まっている・App のトークンが無いとき�
 | git の push(他人のリポジトリ) | `git -c credential.helper='!gh-upstream auth git-credential' push` |
 | `gh pr checkout` した他人のフォークへの push | `GHTKN_GIT_APP=shiroinock/git git push`(フォークに shiroinock/git が入っていて、PR が「Allow edits by maintainers」のとき)。通らなければ上の OAuth の形 |
 
-次のものは、もとから gh のログイン(OAuth)を明示して使う形にしてある。
+`repo-baseline`・`repo-new` は、もとから gh のログイン(OAuth)を明示して使う形にしてある(リポジトリの作成・Administration・シークレットは App に載せていない)。どちらも人が手で流すコマンドで、launchd のジョブではない。週に1度の見回り(全リポジトリへの repo-baseline)は shiroinock/workflows の GitHub Actions(`baseline.yml`、fine-grained のトークン `BASELINE_TOKEN`)で、この設定とは関係ない。
 
-- `repo-baseline`・`repo-new`(リポジトリの作成・シークレット・ルールセットは App に載せていない)
-- subscope の launchd agent(課金の明細などは App では読めない)。`GH_CONFIG_DIR` を `~/.config/gh-upstream` にしている
+GitHub に触る launchd のジョブは subscope の `subscope-github` だけ(`subscope-quota` は gh を呼ばない)。読むだけ(`user`・`user/repos`・Actions の artifact・課金の明細)なので、`ghtkn exec -e GH_TOKEN:shiroinock/read -- subscope collect …` で read の App のトークンを渡す。subscope は自分の gh を持つので、PATH の包みは通らない。agent が閉じている間の回は失敗し、次の回(6 時間ごと)で埋まる。
+
+### subscope を OAuth に戻す
+
+read の App のトークンで課金の明細が読めない(`~/Library/Logs/subscope-github.log` に `github の課金を読めなかった` が出る)ときは、`home.nix` の `launchd.agents` の `subscopeGh` を `"upstream"` にして `darwin-rebuild switch --flake .`。`ghtkn exec` を外し、`GH_CONFIG_DIR=~/.config/gh-upstream` の gh のログイン(OAuth)で動く。課金の明細には OAuth の `user` スコープが要る(`gh-upstream auth refresh -h github.com -s user`)。
 
 `watch-prs`・`merge-when-green` は包みの gh を使う(shiroinock の PR は read・write の App。他人の PR は読めても、merge は断られる)。
 
