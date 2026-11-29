@@ -3,7 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # Kando 3.x requires a newer nixpkgs; keep existing packages pinned.
+    # Kando 用に別に固定していた nixpkgs。本体の nixpkgs が追いついたので、
+    # 次の整理で外して pkgs.kando に戻す予定(この入力は今は上げない)。
     nixpkgs-kando.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
