@@ -3,9 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # Kando 用に別に固定していた nixpkgs。本体の nixpkgs が追いついたので、
-    # 次の整理で外して pkgs.kando に戻す予定(この入力は今は上げない)。
-    nixpkgs-kando.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -21,7 +18,7 @@
     };
   };
 
-  outputs = { nixpkgs, nixpkgs-kando, nix-darwin, home-manager, subscope, ... }: {
+  outputs = { nixpkgs, nix-darwin, home-manager, subscope, ... }: {
     darwinConfigurations."MacBook-Air" = nix-darwin.lib.darwinSystem {
       system = "aarch64-darwin";
       modules = [
@@ -30,7 +27,6 @@
         ({ lib, ... }: {
           home-manager.useGlobalPkgs = true;
           home-manager.extraSpecialArgs = {
-            kandoPkgs = nixpkgs-kando.legacyPackages.aarch64-darwin;
             subscopePkg = subscope.packages.aarch64-darwin.default;
           };
           home-manager.useUserPackages = true;
