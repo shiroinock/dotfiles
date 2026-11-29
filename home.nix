@@ -1,4 +1,4 @@
-{ pkgs, kandoPkgs, subscopePkg, lib, config, ... }:
+{ pkgs, subscopePkg, lib, config, ... }:
 let
   codexFontFamily = "PlemolJP Console NF";
 
@@ -100,7 +100,7 @@ in
     gitleaks
 
     # GUI アプリ（Nix管理）
-    kandoPkgs.kando
+    kando
 
     # エディタ
     neovim
