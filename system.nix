@@ -26,7 +26,13 @@
     taps = [
       "stablyai/orca"
     ];
+    brews = [
+      "herdr"
+      "sane-backends"
+    ];
     casks = [
+      # ~/.claude/bin/op が /opt/homebrew/bin/op を呼ぶ
+      "1password-cli"
       "azookey"
       "blender"
       "ghostty"
@@ -35,9 +41,9 @@
       "stablyai/orca/orca"
       "raycast"
     ];
-    # 古い nix-darwin は Homebrew 7 で消えた --cleanup を使っていたので "none" にした。
-    # 今の nix-darwin は brew bundle cleanup を使う。自動で消すようにするかは別に決める。
-    onActivation.cleanup = "none";
+    # ここに書いていない formula・cask は、switch のときに brew bundle --force-cleanup で消える。
+    # 手で入れたものも消えるので、残したいものはここに足す。
+    onActivation.cleanup = "uninstall";
   };
 
   # macOS システム設定
