@@ -54,6 +54,9 @@ let
   );
 in
 {
+  # gh・git の認証を ghtkn(GitHub App の短命のトークン)に寄せる。gh は包み(PATH の gh)になる
+  imports = [ ./ghtkn.nix ];
+
   home.stateVersion = "25.05";
   home.username = "shiroino";
   home.homeDirectory = "/Users/shiroino";
@@ -96,7 +99,7 @@ in
     # Git
     git
     git-lfs
-    gh
+    # gh は ghtkn.nix の包み
     gitleaks
 
     # GUI アプリ（Nix管理）
@@ -272,6 +275,7 @@ in
       # (osxkeychain)を外してから gh を足す。gh は PATH に頼らず store のパスで呼ぶ
       # (launchd や GUI アプリから git が動くときも見つかるように)。
       # ホストは programs.gh の gitCredentialHelper の既定に合わせて gist.github.com も含める。
+      # 持ち主が shiroinock のリポジトリは ghtkn.nix で ghtkn に替える。
       credential = lib.genAttrs [ "https://github.com" "https://gist.github.com" ] (_: {
         helper = [ "" "!${lib.getExe pkgs.gh} auth git-credential" ];
       });

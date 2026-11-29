@@ -1,0 +1,169 @@
+# gh の包みの判定の試験。gh と ghtkn は偽物(呼ばれ方を1行出すだけ)なので、本物のトークンも GitHub も使わない。
+#   gh-ghtkn-test <包みの gh>
+# 偽の ghtkn は「ghtkn <-e の値>」を出してから、偽の gh を GH_TOKEN 付きで流す。偽の gh は「gh token=<set|unset>」を出す。
+# 期待する結果は、どの経路になったか:ghtkn の app 名(none・read・write)か、gh(今の OAuth のまま)。
+wrapper=$1
+fail=0
+work=$(mktemp -d)
+export HOME=$work/home GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$HOME"
+git config --global init.defaultBranch main
+
+mkrepo() { # mkrepo <dir> <remote名=URL>...
+  local d=$work/$1; shift
+  git init -q "$d"
+  for r in "$@"; do git -C "$d" remote add "${r%%=*}" "${r#*=}"; done
+}
+mkrepo mine origin=https://github.com/shiroinock/dotfiles.git
+mkrepo mine-ssh origin=git@github.com:shiroinock/dotfiles.git
+mkrepo fork origin=https://github.com/shiroinock/orca.git upstream=https://github.com/stablyai/orca.git
+mkrepo fork-default origin=https://github.com/shiroinock/orca.git upstream=https://github.com/stablyai/orca.git
+git -C "$work/fork-default" config remote.origin.gh-resolved base
+mkrepo other origin=https://github.com/stablyai/orca.git
+mkrepo ghe origin=https://ghe.example.com/shiroinock/x.git
+mkdir -p "$work/nogit"
+
+# check <期待> <場所> [VAR=値 ...] -- <gh の引数...>
+check() {
+  local want=$1 dir=$2; shift 2
+  local envs=()
+  while [ "$1" != -- ]; do envs+=("$1"); shift; done
+  shift
+  local out got
+  out=$(cd "$work/$dir" && env -u GH_TOKEN -u GITHUB_TOKEN -u GH_REPO -u GH_HOST -u GH_GHTKN "${envs[@]}" "$wrapper" "$@" 2>/dev/null)
+  case "$out" in
+    "ghtkn GH_TOKEN:shiroinock/"*$'\n'"gh token=set") got=${out#ghtkn GH_TOKEN:shiroinock/}; got=${got%%$'\n'*} ;;
+    "gh token=unset" | "gh token=set") got=gh ;;
+    *) got="?($out)" ;;
+  esac
+  if [ "$got" = "$want" ]; then
+    printf 'ok    %-5s %-12s %s %s\n' "$want" "$dir" "${envs[*]}" "$*"
+  else
+    printf 'FAIL  want=%s got=%s  %-12s %s %s\n' "$want" "$got" "$dir" "${envs[*]}" "$*"
+    fail=1
+  fi
+}
+
+# --- 読む操作は read、書く操作は write(持ち主が shiroinock) ---
+check read  mine -- pr view 12
+check read  mine -- pr list --state open
+check read  mine -- pr checks 12
+check read  mine -- pr diff 12
+check read  mine -- pr status
+check read  mine -- pr checkout 12
+check read  mine -- issue list
+check read  mine -- issue view 3
+check read  mine -- run list
+check read  mine -- run view 123 --log-failed
+check read  mine -- run watch 123
+check read  mine -- workflow list
+check read  mine -- release list
+check read  mine -- label list
+check read  mine -- repo view
+check write mine -- pr create --draft --title t --body b
+check write mine -- pr edit 12 --body-file f
+check write mine -- pr merge 12 --merge
+check write mine -- pr comment 12 --body hi
+check write mine -- pr review 12 --approve
+check write mine -- pr ready 12
+check write mine -- issue create --title t --body b
+check write mine -- issue comment 3 --body hi
+check write mine -- run rerun 123 --failed
+check write mine -- workflow run ci.yml
+check write mine -- release create v1
+check write mine -- label create bug
+check write mine -- repo sync
+
+# --- gh api ---
+check read  mine -- api repos/shiroinock/dotfiles/pulls
+check read  mine -- api /repos/shiroinock/dotfiles/pulls/1/comments --paginate
+check read  mine -- api 'repos/{owner}/{repo}/pulls'
+check read  mine -- api -X GET repos/shiroinock/dotfiles/issues -f state=open
+check read  mine -- api --method=GET repos/shiroinock/dotfiles/issues -f state=open
+check gh    mine -- api --method=GET search/issues -f q=x
+check write mine -- api -X POST repos/shiroinock/dotfiles/issues -f title=t
+check write mine -- api -XPATCH repos/shiroinock/dotfiles/pulls/1 -f body=b
+check write mine -- api --method DELETE repos/shiroinock/dotfiles/git/refs/heads/x
+check write mine -- api repos/shiroinock/dotfiles/issues -f title=t
+check write mine -- api repos/shiroinock/dotfiles/issues -Ftitle=t
+check write mine -- api repos/shiroinock/dotfiles/pulls/1/reviews --input body.json
+check read  mine -- api graphql -f 'query=query { viewer { login } }'
+check read  mine -- api graphql -f 'query={ viewer { login } }'
+check write mine -- api graphql -f 'query=mutation { addStar(input:{}) { clientMutationId } }'
+check none  mine -- api graphql -F query=@q.graphql
+check none  mine -- api -X FOO repos/shiroinock/dotfiles
+check gh    mine -- api user
+check gh    mine -- api /user/installations
+check gh    mine -- api notifications
+check gh    mine -- api repos/stablyai/orca/pulls
+check gh    mine -- api https://api.github.com/repos/stablyai/orca/pulls
+
+# --- 決められないものは none ---
+check none  mine -- some-extension foo
+check none  mine -- pr frobnicate 1
+check none  mine -- co 12
+
+# --- App に載せない・gh だけで済むもの ---
+check gh    mine -- auth status
+check gh    mine -- auth git-credential get
+check gh    mine -- config get git_protocol
+check gh    mine -- secret set FOO
+check gh    mine -- variable list
+check gh    mine -- gist create f
+check gh    mine -- search prs --author @me
+check gh    mine -- status
+check gh    mine -- repo create x --private
+check gh    mine -- repo edit --enable-auto-merge
+check gh    mine -- pr view --help
+check gh    mine -- --version
+check gh    mine --
+
+# --- 持ち主の決め方 ---
+check read  mine-ssh -- pr list
+check gh    other    -- pr list
+check gh    other    -- pr create --title t
+check gh    fork     -- pr list
+check read  fork-default -- pr list
+check gh    nogit    -- pr list
+check read  nogit    -- pr view 1 -R shiroinock/dotfiles
+check read  nogit    -- pr view 1 --repo shiroinock/dotfiles
+check read  nogit    -- pr view 1 --repo=shiroinock/dotfiles
+check read  nogit    -- pr view 1 -Rshiroinock/dotfiles
+check read  nogit    -- pr view 1 -R github.com/shiroinock/dotfiles
+check read  nogit    -- pr view 1 -R https://github.com/shiroinock/dotfiles
+check read  nogit    -- pr view 1 -R ShiroiNock/dotfiles
+check gh    mine     -- pr view 1 -R stablyai/orca
+check gh    mine     -- pr view 1 -R ghe.example.com/shiroinock/x
+check write other    -- pr merge 1 -R shiroinock/dotfiles
+check read  nogit    -- pr view https://github.com/shiroinock/dotfiles/pull/1
+check gh    mine     -- pr view https://github.com/stablyai/orca/pull/1
+check gh    mine     -- issue view https://github.com/stablyai/orca/issues/2
+check read  other    -- pr checkout https://github.com/shiroinock/dotfiles/pull/1
+check write mine     -- pr comment 12 --body https://github.com/stablyai/orca/pull/1
+check read  nogit    -- repo view shiroinock/dotfiles
+check read  nogit    -- repo view dotfiles
+check read  nogit    -- repo clone shiroinock/dotfiles
+check gh    mine     -- repo clone stablyai/orca
+check read  nogit    -- repo list
+check gh    nogit    -- repo list stablyai
+check read  nogit    GH_REPO=shiroinock/dotfiles -- pr list
+check gh    mine     GH_REPO=stablyai/orca -- pr list
+check gh    ghe      -- pr list
+
+# --- 環境変数 ---
+check gh    mine GH_TOKEN=x -- pr create --title t
+check gh    mine GITHUB_TOKEN=x -- pr list
+check gh    mine GH_GHTKN=off -- pr list
+check gh    mine GH_HOST=ghe.example.com -- pr list
+check read  mine GH_HOST=github.com -- pr list
+check write mine GH_GHTKN=write -- some-extension
+check none  mine GH_GHTKN=none -- pr create --title t
+check gh    other GH_GHTKN=write -- pr create --title t
+
+# 引数はそのまま gh に渡る(空白・引用符・空の引数も)
+out=$(cd "$work/mine" && GH_GHTKN_ARGV=1 "$wrapper" pr comment 1 --body 'a  "b" $c' '' 2>/dev/null)
+want=$'ghtkn GH_TOKEN:shiroinock/write\ngh token=set\nargv=[pr][comment][1][--body][a  "b" $c][]'
+if [ "$out" = "$want" ]; then echo "ok    argv"; else echo "FAIL  argv: $out"; fail=1; fi
+
+rm -rf "$work"
+exit "$fail"
