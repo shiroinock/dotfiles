@@ -265,6 +265,16 @@ in
       push.autoSetupRemote = true;
       pull.rebase = true;
       core.hooksPath = "${git-hooks}";
+      # github.com の認証は gh に任せる。Nix の git の system gitconfig は credential.helper に
+      # osxkeychain を入れているので、darwin-rebuild で git の store のパスが替わるたびに、
+      # キーチェーンが見知らぬプログラム扱いしてパスワードを聞いてくる。
+      # helper は system → global の順に積み重なるため、先に空の値を置いてそれまでの helper
+      # (osxkeychain)を外してから gh を足す。gh は PATH に頼らず store のパスで呼ぶ
+      # (launchd や GUI アプリから git が動くときも見つかるように)。
+      # ホストは programs.gh の gitCredentialHelper の既定に合わせて gist.github.com も含める。
+      credential = lib.genAttrs [ "https://github.com" "https://gist.github.com" ] (_: {
+        helper = [ "" "!${lib.getExe pkgs.gh} auth git-credential" ];
+      });
     };
   };
 
