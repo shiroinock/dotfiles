@@ -25,8 +25,18 @@ let
     owner = "shiroinock";
     apps = { none = "shiroinock/none"; read = "shiroinock/read"; write = "shiroinock/write"; };
   };
+  fakeGhtknGit = writeShellApplication {
+    name = "ghtkn";
+    text = ''
+      [ "$1" = git-credential ] && [ "$2" = get ] || { echo "unexpected ghtkn args: $*"; exit 1; }
+      path=$(sed -n 's/^path=//p')
+      echo "ghtkn path=$path app=''${GHTKN_GIT_APP:-}"
+    '';
+  };
+  gitCredential = callPackage ./ghtkn-git-credential.nix { ghtkn = fakeGhtknGit; owner = "shiroinock"; };
 in
 runCommand "gh-ghtkn-test" { nativeBuildInputs = [ git ]; } ''
   set -o pipefail
   bash ${./gh-ghtkn-test.sh} ${lib.getExe wrapper} | tee $out
+  bash ${./ghtkn-git-credential-test.sh} ${lib.getExe gitCredential} | tee -a $out
 ''

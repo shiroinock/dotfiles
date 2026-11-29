@@ -1,12 +1,13 @@
-# ghtkn:gh と git の GitHub の認証を、GitHub App の短命のユーザーのトークンに寄せる(持ち主が shiroinock のリポジトリだけ)。
-# ほかの持ち主(App を入れられない stablyai/orca など)は、今の gh のログイン(OAuth)と gh auth git-credential のまま。
+# ghtkn:gh と git の GitHub の認証を、GitHub App の短命のユーザーのトークンに寄せる。
+# gh のログイン(OAuth)へは自動で落とさない。OAuth を使うのは、明示のコマンド gh-upstream だけ
+# (GH_CONFIG_DIR を ~/.config/gh-upstream に分けたログイン。ふだんの gh の設定の場所には OAuth のトークンを置かない)。
 #
 # App は4つ。並びの先頭が既定の App になるので、権限なしの none を先頭に置く(App を指定し忘れた ghtkn exec や、
 # ghtkn の SDK を使う道具は none になり、何もできない)。
-#   none  … 権限なし
-#   read  … gh の読む操作(gh の包みが選ぶ)
+#   none  … 権限なし(決められない gh の操作、shiroinock 以外への書き込み)
+#   read  … gh の読む操作(持ち主を問わない。ほかの持ち主は公開のものだけ読める)
 #   git   … git の push・pull(git_owner で shiroinock のリポジトリの git がこれになる)
-#   write … gh の書く操作(gh の包みが選ぶ)
+#   write … gh の書く操作(持ち主が shiroinock のとき)
 # トークンは agent に置き、refresh を有効にする。agent は launchd で常駐させ、ログインのたびに
 # `ghtkn-unlock`(= ghtkn agent unlock --enable-refresh)を1回流す。
 { pkgs, lib, config, ... }:
@@ -52,13 +53,30 @@ let
     meta.mainProgram = "gh";
   };
 
+  # gh のログイン(OAuth)で gh を流す、明示のコマンド。ふだんの gh とは設定の場所を分ける。
+  ghUpstreamConfigDir = "${config.xdg.configHome}/gh-upstream";
+  gh-upstream = pkgs.writeShellApplication {
+    name = "gh-upstream";
+    text = ''
+      unset GH_TOKEN GITHUB_TOKEN
+      export GH_CONFIG_DIR=${lib.escapeShellArg ghUpstreamConfigDir}
+      exec ${lib.getExe pkgs.gh} "$@"
+    '';
+  };
+
+  # git の credential helper。持ち主が shiroinock(か GHTKN_GIT_APP があるとき)だけ ghtkn に渡す
+  ghtkn-git-credential = pkgs.callPackage ./scripts/ghtkn-git-credential.nix { inherit owner; };
+
   ghtkn-unlock = pkgs.writeShellApplication {
     name = "ghtkn-unlock";
     text = ''exec ${ghtkn} agent unlock --enable-refresh "$@"'';
   };
 in
 {
-  home.packages = [ pkgs.ghtkn ghtkn-unlock gh ];
+  # home.nix の自作スクリプト(watch-prs など)が、包みの gh と gh-upstream の設定の場所を使う
+  _module.args.ghtknShared = { inherit gh ghUpstreamConfigDir; };
+
+  home.packages = [ pkgs.ghtkn ghtkn-unlock gh gh-upstream ];
 
   xdg.configFile."ghtkn/ghtkn.yaml".source =
     (pkgs.formats.yaml { }).generate "ghtkn.yaml" ghtknConfig;
@@ -77,14 +95,16 @@ in
     };
   };
 
-  # git:github.com の認証は gh auth git-credential(home.nix)。持ち主が shiroinock のリポジトリだけ ghtkn にする。
-  # credential.<url> はパスの前方一致でも当たり、当たったものは設定の順に積み重なる(Home Manager は節の名前の順に書くので、
-  # github.com の節のあとに github.com/shiroinock の節が来る)。空の helper で gh を外してから ghtkn を足す。
-  # ghtkn は持ち主が git_owner に当たらないと既定の App(none)のトークンを返し、git はそこで止まって次の helper に進まないので、
-  # ghtkn を github.com 全体には付けない。パスを helper に渡すため、github.com だけ useHttpPath を有効にする。
-  # agent がロック中などで ghtkn が失敗したときは、gh(OAuth)に落とさず失敗させる(ghtkn-unlock を促すため)。
+  # git:Nix の git の system gitconfig は credential.helper に osxkeychain を入れているので、darwin-rebuild で git の
+  # store のパスが替わるたびにキーチェーンが見知らぬプログラム扱いしてパスワードを聞いてくる。helper は system → global の
+  # 順に積み重なるため、空の値で osxkeychain を外してから足す。github.com は ghtkn-git-credential だけ(持ち主のパスを
+  # 渡すため useHttpPath を有効にする)、gist.github.com は何も足さない(公開の gist の clone は認証なしで通る)。
+  # gh のログイン(OAuth)で push するときは明示する:git -c credential.helper='!gh-upstream auth git-credential' push
   programs.git.settings.credential = {
-    "https://github.com".useHttpPath = true;
-    "https://github.com/${owner}".helper = [ "" "!${ghtkn} git-credential" ];
+    "https://github.com" = {
+      helper = [ "" "!${lib.getExe ghtkn-git-credential}" ];
+      useHttpPath = true;
+    };
+    "https://gist.github.com".helper = [ "" ];
   };
 }

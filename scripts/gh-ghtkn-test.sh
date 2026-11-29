@@ -21,6 +21,8 @@ mkrepo fork-default origin=https://github.com/shiroinock/orca.git upstream=https
 git -C "$work/fork-default" config remote.origin.gh-resolved base
 mkrepo other origin=https://github.com/stablyai/orca.git
 mkrepo ghe origin=https://ghe.example.com/shiroinock/x.git
+mkrepo gitlab-up origin=https://github.com/shiroinock/x.git upstream=https://gitlab.com/someone/x.git
+mkrepo gitlab origin=https://gitlab.com/someone/x.git
 mkdir -p "$work/nogit"
 
 # check <期待> <場所> [VAR=値 ...] -- <gh の引数...>
@@ -80,7 +82,7 @@ check read  mine -- api /repos/shiroinock/dotfiles/pulls/1/comments --paginate
 check read  mine -- api 'repos/{owner}/{repo}/pulls'
 check read  mine -- api -X GET repos/shiroinock/dotfiles/issues -f state=open
 check read  mine -- api --method=GET repos/shiroinock/dotfiles/issues -f state=open
-check gh    mine -- api --method=GET search/issues -f q=x
+check read  mine -- api --method=GET search/issues -f q=x
 check write mine -- api -X POST repos/shiroinock/dotfiles/issues -f title=t
 check write mine -- api -XPATCH repos/shiroinock/dotfiles/pulls/1 -f body=b
 check write mine -- api --method DELETE repos/shiroinock/dotfiles/git/refs/heads/x
@@ -92,11 +94,17 @@ check read  mine -- api graphql -f 'query={ viewer { login } }'
 check write mine -- api graphql -f 'query=mutation { addStar(input:{}) { clientMutationId } }'
 check none  mine -- api graphql -F query=@q.graphql
 check none  mine -- api -X FOO repos/shiroinock/dotfiles
-check gh    mine -- api user
-check gh    mine -- api /user/installations
-check gh    mine -- api notifications
-check gh    mine -- api repos/stablyai/orca/pulls
-check gh    mine -- api https://api.github.com/repos/stablyai/orca/pulls
+check read  mine -- api user
+check read  mine -- api /user/installations
+check read  mine -- api notifications
+check read  mine -- api repos/stablyai/orca/pulls
+check read  mine -- api https://api.github.com/repos/stablyai/orca/pulls
+check none  mine -- api -X POST repos/stablyai/orca/issues -f title=t
+check none  mine -- api -X POST user/repos -f name=x
+check read  mine -- api 'repos/:owner/:repo/issues'
+check none  mine -- api graphql -f 'query=query A { viewer { login } } mutation B { x }' -f operationName=A
+check none  mine -- api graphql -f 'query=mutation { x }' --input payload.json
+check none  mine -- api graphql -f 'query=query { a } mutation { x }'
 
 # --- 決められないものは none ---
 check none  mine -- some-extension foo
@@ -107,24 +115,29 @@ check none  mine -- co 12
 check gh    mine -- auth status
 check gh    mine -- auth git-credential get
 check gh    mine -- config get git_protocol
-check gh    mine -- secret set FOO
-check gh    mine -- variable list
-check gh    mine -- gist create f
-check gh    mine -- search prs --author @me
-check gh    mine -- status
-check gh    mine -- repo create x --private
-check gh    mine -- repo edit --enable-auto-merge
+check none  mine -- secret set FOO
+check none  mine -- variable list
+check none  mine -- gist create f
+check read  mine -- search prs --author @me
+check read  mine -- status
+check none  mine -- repo create x --private
+check none  mine -- repo edit --enable-auto-merge
 check gh    mine -- pr view --help
 check gh    mine -- --version
 check gh    mine --
 
 # --- 持ち主の決め方 ---
 check read  mine-ssh -- pr list
-check gh    other    -- pr list
-check gh    other    -- pr create --title t
-check gh    fork     -- pr list
+check read  other    -- pr list
+check none  other    -- pr create --title t
+check read  fork     -- pr list
+check none  fork     -- pr create --title t
+check write fork-default -- pr create --title t
+check write gitlab-up -- pr create --title t
+check gh    gitlab   -- pr list
 check read  fork-default -- pr list
-check gh    nogit    -- pr list
+check read  nogit    -- pr list
+check none  nogit    -- pr create --title t
 check read  nogit    -- pr view 1 -R shiroinock/dotfiles
 check read  nogit    -- pr view 1 --repo shiroinock/dotfiles
 check read  nogit    -- pr view 1 --repo=shiroinock/dotfiles
@@ -132,22 +145,30 @@ check read  nogit    -- pr view 1 -Rshiroinock/dotfiles
 check read  nogit    -- pr view 1 -R github.com/shiroinock/dotfiles
 check read  nogit    -- pr view 1 -R https://github.com/shiroinock/dotfiles
 check read  nogit    -- pr view 1 -R ShiroiNock/dotfiles
-check gh    mine     -- pr view 1 -R stablyai/orca
+check read  mine     -- pr view 1 -R stablyai/orca
+check none  mine     -- pr merge 1 -R stablyai/orca
+check write other    -- pr comment 12 --body '-Rstablyai/orca' -R shiroinock/dotfiles
+check none  mine     -- pr comment 12 -R shiroinock/dotfiles -R stablyai/orca
 check gh    mine     -- pr view 1 -R ghe.example.com/shiroinock/x
 check write other    -- pr merge 1 -R shiroinock/dotfiles
 check read  nogit    -- pr view https://github.com/shiroinock/dotfiles/pull/1
-check gh    mine     -- pr view https://github.com/stablyai/orca/pull/1
-check gh    mine     -- issue view https://github.com/stablyai/orca/issues/2
+check read  mine     -- pr view https://github.com/stablyai/orca/pull/1
+check none  mine     -- pr comment https://github.com/stablyai/orca/pull/1 --body x
+check none  mine     GH_REPO=shiroinock/dotfiles -- pr comment https://github.com/stablyai/orca/pull/1 --body x
+check write other    GH_REPO=stablyai/orca -- pr comment https://github.com/shiroinock/dotfiles/pull/1 --body x
+check none  mine     GH_REPO=shiroinock/dotfiles -- api -X POST repos/stablyai/orca/issues
+check read  mine     -- issue view https://github.com/stablyai/orca/issues/2
 check read  other    -- pr checkout https://github.com/shiroinock/dotfiles/pull/1
 check write mine     -- pr comment 12 --body https://github.com/stablyai/orca/pull/1
 check read  nogit    -- repo view shiroinock/dotfiles
 check read  nogit    -- repo view dotfiles
 check read  nogit    -- repo clone shiroinock/dotfiles
-check gh    mine     -- repo clone stablyai/orca
+check read  mine     -- repo clone stablyai/orca
 check read  nogit    -- repo list
-check gh    nogit    -- repo list stablyai
+check read  nogit    -- repo list stablyai
 check read  nogit    GH_REPO=shiroinock/dotfiles -- pr list
-check gh    mine     GH_REPO=stablyai/orca -- pr list
+check read  mine     GH_REPO=stablyai/orca -- pr list
+check none  mine     GH_REPO=stablyai/orca -- pr create --title t
 check gh    ghe      -- pr list
 
 # --- 環境変数 ---
@@ -158,7 +179,13 @@ check gh    mine GH_HOST=ghe.example.com -- pr list
 check read  mine GH_HOST=github.com -- pr list
 check write mine GH_GHTKN=write -- some-extension
 check none  mine GH_GHTKN=none -- pr create --title t
-check gh    other GH_GHTKN=write -- pr create --title t
+check write other GH_GHTKN=write -- pr create --title t
+
+# none のときは gh-upstream を案内する(標準エラー)。read・write のときは何も出さない
+hint=$(cd "$work/other" && "$wrapper" pr create --title 't t' 2>&1 >/dev/null)
+if [[ $hint == *"gh-upstream pr create --title t\\ t"* ]]; then echo "ok    hint(none)"; else echo "FAIL  hint(none): $hint"; fail=1; fi
+hint=$(cd "$work/mine" && "$wrapper" pr create --title t 2>&1 >/dev/null)
+if [ -z "$hint" ]; then echo "ok    hint(write)"; else echo "FAIL  hint(write): $hint"; fail=1; fi
 
 # 引数はそのまま gh に渡る(空白・引用符・空の引数も)
 out=$(cd "$work/mine" && GH_GHTKN_ARGV=1 "$wrapper" pr comment 1 --body 'a  "b" $c' '' 2>/dev/null)

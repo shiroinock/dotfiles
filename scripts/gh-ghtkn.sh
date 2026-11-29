@@ -1,16 +1,18 @@
-# gh の包み。持ち主が GHTKN_OWNER のリポジトリへの操作だけ、ghtkn の GitHub App の短命のトークンで gh を流す。
+# gh の包み。gh を、ghtkn の GitHub App の短命のトークンで流す。gh のログイン(OAuth)には落とさない
+# (OAuth で流すのは、明示のコマンド gh-upstream だけ)。
 # 前に GH・GHTKN・GHTKN_OWNER・GHTKN_APP_{NONE,READ,WRITE} を Nix が書き足す(gh-ghtkn.nix)。
 #
 # 決め方(上から順に):
-#   1. GH_TOKEN・GITHUB_TOKEN のどちらかが空でない(CI など)        → gh をそのまま
-#   2. GH_GHTKN=off                                                    → gh をそのまま
-#   3. 部分コマンドから、読み書きを決める
-#        gh だけで済む・App の権限に無い(auth・config・gist・secret …) → gh をそのまま
-#        読む / 書く / 決められない                                  → read / write / none
-#   4. 対象の持ち主を決める(-R・GH_REPO・引数の URL・repo の位置引数・api のパス・git の remote)
-#        持ち主が GHTKN_OWNER でない、決まらない、github.com でない   → gh をそのまま(今の OAuth のログイン)
-#   5. ghtkn exec -e GH_TOKEN:<app> -- gh …
-# GH_GHTKN=read|write|none で App を決め打ちできる(持ち主の判定は飛ばさない)。
+#   1. GH_TOKEN・GITHUB_TOKEN のどちらかが空でない(CI など)、GH_GHTKN=off、
+#      GH_HOST・-R などの向き先が github.com でない、手元だけで済む(auth・config・alias・extension …) → gh をそのまま
+#   2. 部分コマンドから、読む / 書く / 決められない を決める
+#   3. 読む                                  → read(持ち主を問わない。ほかの持ち主は公開のものだけ読める)
+#      書く、かつ持ち主が GHTKN_OWNER         → write
+#      書く、かつ持ち主がほか・決まらない     → none(断られる。gh-upstream を案内する)
+#      決められない・App の権限に無い         → none(同じく案内する)
+#   4. ghtkn exec -e GH_TOKEN:<app> -- gh …
+# 持ち主は -R・GH_REPO・引数の URL・repo の位置引数・api のパス・git の remote の順に決める。
+# GH_GHTKN=read|write|none で App を決め打ちできる。
 # GH_GHTKN_DEBUG=1 で、決めた経路を標準エラーに1行出す(トークンは出さない)。
 
 debug() {
@@ -26,7 +28,7 @@ run_plain() {
   exec "$GH" "${args[@]}"
 }
 
-# 1・2
+# 1
 if [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
   run_plain token-in-env
 fi
@@ -81,7 +83,7 @@ verb=${pos[1]:-}
 # --- 3. 読み書き ---
 # 出力:read・write・none(決められない)・plain(gh だけで済む・App の権限に無い)
 classify_api() {
-  local method="" has_body=0 endpoint="" j=1 a v query=""
+  local method="" has_body=0 has_input=0 has_opname=0 endpoint="" j=1 a v query=""
   # 位置引数は pos[1] が endpoint
   endpoint=${pos[1]:-}
   while [ "$j" -lt "${#args[@]}" ]; do
@@ -91,10 +93,16 @@ classify_api() {
       -X | --method) method=$v; j=$((j + 1)) ;;
       -X*) method=${a#-X} ;;
       --method=*) method=${a#--method=} ;;
-      -f | -F | --field | --raw-field) has_body=1; [[ $v == query=* ]] && query=${v#query=}; j=$((j + 1)) ;;
-      -f* | -F*) has_body=1; v=${a:2}; [[ $v == query=* ]] && query=${v#query=} ;;
-      --field=* | --raw-field=*) has_body=1; v=${a#*=}; [[ $v == query=* ]] && query=${v#query=} ;;
-      --input | --input=*) has_body=1; [ "$a" = --input ] && j=$((j + 1)) ;;
+      -f | -F | --field | --raw-field | -f* | -F* | --field=* | --raw-field=*)
+        has_body=1
+        case "$a" in
+          -f | -F | --field | --raw-field) j=$((j + 1)) ;;
+          --*) v=${a#*=} ;;
+          *) v=${a:2} ;;
+        esac
+        [[ $v == query=* ]] && query=${v#query=}
+        [[ $v == operationName=* ]] && has_opname=1 ;;
+      --input | --input=*) has_body=1; has_input=1; [ "$a" = --input ] && j=$((j + 1)) ;;
       *) if takes_value "$a"; then j=$((j + 1)); fi ;;
     esac
     j=$((j + 1))
@@ -102,12 +110,16 @@ classify_api() {
   method=${method^^}
   endpoint=${endpoint#/}
   if [ "$endpoint" = graphql ]; then
-    # GraphQL はいつも POST。本文の query の頭が query か { なら読む、mutation なら書く。
-    # ファイル(-F query=@…)や標準入力からの本文は中身が見えないので決めない。
+    # GraphQL はいつも POST。本文の query が1つの操作だけで、頭が query か { なら読む、mutation なら書く。
+    # 中身が見えない(-F query=@…・--input)、operationName で選ぶ、mutation と query が混ざる形は決めない。
     query=${query#"${query%%[![:space:]]*}"}
+    if [ "$has_input" = 1 ] || [ "$has_opname" = 1 ]; then
+      echo none
+      return
+    fi
     case "$query" in
-      mutation*) echo write ;;
-      query* | "{"*) echo read ;;
+      mutation*) if [[ ${query#mutation} == *query* ]]; then echo none; else echo write; fi ;;
+      query* | "{"*) if [[ $query == *mutation* ]]; then echo none; else echo read; fi ;;
       *) echo none ;;
     esac
     return
@@ -127,10 +139,17 @@ classify_api() {
 
 classify() {
   case "$group" in
-    "" | help | version | auth | config | alias | extension | ext | completion | browse | \
-      gist | codespace | cs | project | org | ssh-key | gpg-key | secret | variable | search | status | \
-      attestation | ruleset | rs | copilot | agent-task | preview | accessibility | a11y | credits)
+    # 手元だけで済む(トークンを渡さない)
+    "" | help | version | auth | config | alias | extension | ext | completion | preview | accessibility | \
+      a11y | credits)
       echo plain; return ;;
+    # 持ち主を問わずに読む
+    browse | search | status | attestation | at)
+      echo read; return ;;
+    # App に権限を載せていない(Secrets・Variables・Administration・Codespaces・Gists など)。gh-upstream で流す
+    gist | codespace | cs | project | org | ssh-key | gpg-key | secret | variable | ruleset | rs | \
+      copilot | agent-task)
+      echo none; return ;;
   esac
   case "$group:$verb" in
     pr:view | pr:list | pr:ls | pr:checks | pr:diff | pr:status | pr:checkout) echo read ;;
@@ -149,11 +168,9 @@ classify() {
     label:create | label:edit | label:delete | label:clone) echo write ;;
     cache:list | cache:ls) echo read ;;
     cache:delete) echo write ;;
-    repo:view | repo:clone | repo:list | repo:ls | repo:set-default) echo read ;;
+    repo:view | repo:clone | repo:list | repo:ls | repo:set-default | repo:gitignore | repo:license) echo read ;;
     repo:sync) echo write ;;
-    # 管理の権限(Administration)が要るもの、持ち主のリポジトリの外を作るものは App に載せない
-    repo:create | repo:new | repo:fork | repo:edit | repo:delete | repo:rename | repo:archive | \
-      repo:unarchive | repo:deploy-key | repo:autolink | repo:gitignore | repo:license) echo plain ;;
+    # 管理の権限(Administration)が要るもの、持ち主のリポジトリの外を作るものは App に載せない(none)
     api:*) classify_api ;;
     *) echo none ;;
   esac
@@ -197,21 +214,23 @@ owner_of_repo_ref() {
   echo "${rest%%/*}"
 }
 
-# -R / --repo
+# -R / --repo(gh と同じく最後のもの)。ほかのフラグの値(--body '-Rx' など)は飛ばす。
+repo_ref=""
 j=0
 while [ "$j" -lt "${#args[@]}" ]; do
   a=${args[$j]}
   case "$a" in
     --) break ;;
-    -R | --repo) owner=$(owner_of_repo_ref "${args[$((j + 1))]:-}") && owner_from="-R"; break ;;
-    -R*) owner=$(owner_of_repo_ref "${a#-R}") && owner_from="-R"; break ;;
-    --repo=*) owner=$(owner_of_repo_ref "${a#--repo=}") && owner_from="-R"; break ;;
+    -R | --repo) repo_ref=${args[$((j + 1))]:-}; j=$((j + 1)) ;;
+    -R*) repo_ref=${a#-R} ;;
+    --repo=*) repo_ref=${a#--repo=} ;;
+    --*=*) ;;
+    -*) if takes_value "$a"; then j=$((j + 1)); fi ;;
   esac
   j=$((j + 1))
 done
-
-if [ -z "$owner_from" ] && [ -n "${GH_REPO:-}" ]; then
-  owner=$(owner_of_repo_ref "$GH_REPO") && owner_from="GH_REPO"
+if [ -n "$repo_ref" ]; then
+  owner=$(owner_of_repo_ref "$repo_ref") && owner_from="-R"
 fi
 
 # 引数の URL(pr view https://github.com/o/r/pull/1 など)。api のパスは下で見る。
@@ -247,54 +266,82 @@ if [ -z "$owner_from" ] && [ "$group" = api ]; then
   ep=${ep#/}
   case "$ep" in
     "repos/{owner}/"* | graphql) ;;
+    "repos/:owner/"*) ;;
     repos/*/*)
       ep=${ep#repos/}; owner=${ep%%/*}; owner_from="api-path" ;;
     *) api_needs_remote=0 ;;
   esac
 fi
 
-# git の remote。gh と同じ選び方:gh repo set-default の値、なければ upstream・github・origin・最初の remote。
+# git の remote。gh と同じ選び方:github.com でない remote は除き、gh repo set-default の値、
+# なければ upstream・github・origin・最初の remote。github.com の remote が1つも無ければ "!"(gh をそのまま)。
 remote_owner() {
-  local remotes r chosen="" resolved url
-  remotes=$(git remote 2>/dev/null) || return 1
-  [ -n "$remotes" ] || return 1
-  for r in $remotes; do
+  local all r chosen="" resolved url o
+  local -a gh_remotes=()
+  local -A owner_by=()
+  all=$(git remote 2>/dev/null) || return 1
+  [ -n "$all" ] || return 1
+  for r in $all; do
+    url=$(git remote get-url "$r" 2>/dev/null) || continue
+    o=$(owner_of_repo_ref "$url") || continue
+    [ "$o" = "!" ] && continue
+    gh_remotes+=("$r")
+    owner_by[$r]=$o
+  done
+  if [ "${#gh_remotes[@]}" = 0 ]; then
+    echo "!"; return 0
+  fi
+  for r in "${gh_remotes[@]}"; do
     resolved=$(git config --get "remote.$r.gh-resolved" 2>/dev/null) || continue
     if [ "$resolved" = base ]; then
-      chosen=$r; break
+      echo "${owner_by[$r]}"; return 0
     elif [[ $resolved == */* ]]; then
       owner_of_repo_ref "$resolved"; return
     fi
   done
-  if [ -z "$chosen" ]; then
-    for r in upstream github origin; do
-      if [[ $'\n'$remotes$'\n' == *$'\n'$r$'\n'* ]]; then chosen=$r; break; fi
-    done
-  fi
-  [ -n "$chosen" ] || chosen=${remotes%%$'\n'*}
-  url=$(git remote get-url "$chosen" 2>/dev/null) || return 1
-  owner_of_repo_ref "$url"
+  for chosen in upstream github origin; do
+    if [ -n "${owner_by[$chosen]:-}" ]; then
+      echo "${owner_by[$chosen]}"; return 0
+    fi
+  done
+  echo "${owner_by[${gh_remotes[0]}]}"
 }
+
+# GH_REPO は、引数の URL・api のパスより弱い(gh もそう扱う)
+if [ -z "$owner_from" ] && [ "$api_needs_remote" = 1 ] && [ -n "${GH_REPO:-}" ]; then
+  owner=$(owner_of_repo_ref "$GH_REPO") && owner_from="GH_REPO"
+fi
 
 if [ -z "$owner_from" ] && [ "$api_needs_remote" = 1 ]; then
   owner=$(remote_owner) && owner_from="remote"
 fi
 
-if [ -z "$owner_from" ]; then
-  run_plain "owner=unknown"
-fi
 if [ "$owner" = "!" ]; then
   run_plain "host=not-github.com from=$owner_from"
 fi
-if [ "${owner,,}" != "${GHTKN_OWNER,,}" ]; then
-  run_plain "owner=$owner from=$owner_from"
-fi
 
-# --- 5. ghtkn ---
-case "$mode" in
-  read) app=$GHTKN_APP_READ ;;
-  write) app=$GHTKN_APP_WRITE ;;
-  *) app=$GHTKN_APP_NONE ;;
+# --- 5. App ---
+hint=""
+case "$mode:$mode_reason" in
+  read:*) app=$GHTKN_APP_READ ;;
+  write:GH_GHTKN) app=$GHTKN_APP_WRITE ;;
+  write:*)
+    if [ -n "$owner_from" ] && [ "${owner,,}" = "${GHTKN_OWNER,,}" ]; then
+      app=$GHTKN_APP_WRITE
+    else
+      app=$GHTKN_APP_NONE
+      hint="持ち主が ${owner:-決まらない}${owner_from:+($owner_from)}の書き込みは、gh のログイン(OAuth)に落とさない"
+    fi ;;
+  none:GH_GHTKN) app=$GHTKN_APP_NONE ;;
+  *)
+    app=$GHTKN_APP_NONE
+    hint="gh $group${verb:+ $verb} は読み書きを決められない、または App に権限を載せていない" ;;
 esac
-debug "route=ghtkn app=$app mode=$mode by=$mode_reason owner=$owner from=$owner_from"
-exec "$GHTKN" exec -e "GH_TOKEN:$app" -- "$GH" "$@"
+debug "route=ghtkn app=$app mode=$mode by=$mode_reason owner=${owner:-?} from=${owner_from:-none}"
+if [ -n "$hint" ]; then
+  printf 'gh-ghtkn: %s ので、権限の無い App %s で流す(書き込みは断られる)。\n' "$hint" "$app" >&2
+  printf 'gh-ghtkn: App を決め打つなら GH_GHTKN=read|write gh …、gh のログイン(OAuth)で流すなら gh-upstream' >&2
+  printf ' %q' "${args[@]}" >&2
+  printf '\n' >&2
+fi
+exec "$GHTKN" exec -e "GH_TOKEN:$app" -- "$GH" "${args[@]}"
