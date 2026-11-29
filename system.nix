@@ -27,7 +27,6 @@
       "stablyai/orca"
     ];
     brews = [
-      "herdr"
       "sane-backends"
     ];
     casks = [
