@@ -46,9 +46,15 @@
   };
 
   # Tailscale(外から Orca mobile でつなぐため)。
-  # launchd のデーモンなので、ログインの前から常駐する。Mac の App 版(cask)は併用しない。
-  # 初回は `sudo tailscale up` でログインする。
+  # launchd のデーモンなので、ログインの前から常駐する。
+  # App 版(cask・App Store・単体の Tailscale.app)とは併用しない(/etc/resolver/ts.net を取り合う)。
+  # 初回は `sudo tailscale up --operator=$USER` でログインする。
+  # 約 180 日でノードキーが切れるので、管理画面でこの Mac のキーの期限切れを無効にする。
   services.tailscale.enable = true;
+  launchd.daemons.tailscaled.serviceConfig = {
+    KeepAlive = true;
+    StandardErrorPath = "/var/log/tailscaled.log";
+  };
 
   # macOS システム設定
   security.pam.services.sudo_local.touchIdAuth = true;
