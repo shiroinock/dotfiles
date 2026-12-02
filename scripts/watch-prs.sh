@@ -2,12 +2,12 @@
 #   watch-prs [-t 分] [-r レビューの検査名] PR ...
 #   PR は repo#num(持ち主は gh でログイン中のユーザー)、owner/repo#num、PR の URL のどれか。
 #   -t  期限(既定 15 分)
-#   -r  review= に出す検査の名前(既定 "review / review"、空にすると見ない)
+#   -r  review= に出す検査の名前(既定は空。空の場合は review=- を出す)
 # 落ち着いた = マージ・クローズされた、または 90 秒たって検査が1つ以上あり、どれも走っていない。
 # 検査が1つも無い PR は、3 分たっても無ければ落ち着いたとみなす。
 # 出力:  owner/repo#num STATE review=… fail=[…] labels=[…] auto=…   最後に ALL DONE か TIMEOUT
 limit=15
-review="review / review"
+review=""
 while getopts t:r: opt; do
   case "$opt" in
     t) limit=$OPTARG ;;
