@@ -45,6 +45,11 @@
     onActivation.cleanup = "uninstall";
   };
 
+  # Tailscale(外から Orca mobile でつなぐため)。
+  # launchd のデーモンなので、ログインの前から常駐する。Mac の App 版(cask)は併用しない。
+  # 初回は `sudo tailscale up` でログインする。
+  services.tailscale.enable = true;
+
   # macOS システム設定
   security.pam.services.sudo_local.touchIdAuth = true;
 
