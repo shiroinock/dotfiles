@@ -175,6 +175,16 @@ in
       share = true;
     };
     completionInit = "autoload -U compinit && compinit -u";
+    # Rex: Rex の端末では REX_BIN_DIR に rex CLI の場所が入るが、
+    # nix-darwin の /etc/zshenv が PATH を作り直して消すので、先頭に足し直す
+    # (https://www.superlogical.com/rex/docs/automate/cli)。
+    # 対話でない zsh -c でも効くよう ~/.zshenv に置く。入れ子のシェルで重ならないよう、
+    # 既にあるものを除いてから先頭に置く。Rex の更新で消えたフォルダは足さない
+    envExtra = ''
+      if [[ -n "$REX_BIN_DIR" && -d "$REX_BIN_DIR" ]]; then
+        path=("$REX_BIN_DIR" ''${path:#$REX_BIN_DIR})
+      fi
+    '';
     initContent = ''
       # 単語の入力途中でもTab補完を有効化
       setopt complete_in_word
