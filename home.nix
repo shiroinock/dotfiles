@@ -202,6 +202,13 @@ in
       [ -f "$HOME/.rover/env" ] && source "$HOME/.rover/env"
       [ -f "$HOME/.router/env" ] && source "$HOME/.router/env"
 
+      # Rex: Rex の端末では REX_BIN_DIR に rex CLI の場所が入るが、
+      # nix-darwin の /etc/zshenv が PATH を作り直して消すので、先頭に足し直す
+      # (https://www.superlogical.com/rex/docs/automate/cli)
+      if [ -n "$REX_BIN_DIR" ]; then
+        export PATH="$REX_BIN_DIR:$PATH"
+      fi
+
       # Safe Chain
       printSafeChainWarning() {
         printf "\033[43;30mWarning:\033[0m safe-chain is not available to protect you from installing malware. %s will run without it.\n" "$1"
