@@ -50,7 +50,7 @@ fi
 takes_value() {
   # 短いフラグ -a・-f・-p は、コマンドによって値を取らない(pr review -a、pr checkout -f、release create -p)
   case "$1:${pos[0]:-}:${pos[1]:-}" in
-    -a:pr:review | -f:pr:checkout | -f:pr:co | -f:co:* | -f:pr:create | -f:pr:new | -f:label:create |-f:label:clone | -p:release:create | -p:release:new) return 1 ;;
+    -a:pr:review | -a:cache:delete | -a:run:list | -a:run:ls | -a:workflow:list | -a:workflow:ls |-f:pr:checkout | -f:pr:co | -f:co:* | -f:pr:create | -f:pr:new | -f:label:create |-f:label:clone | -p:release:create | -p:release:new) return 1 ;;
   esac
   case "$1" in
     -R | --repo | -X | --method | -H | --header | -f | --raw-field | -F | --field | --input | \
@@ -231,6 +231,8 @@ owner_of_repo_ref() {
       host=${host#*@}; host=${host%%:*} ;;
     *@*:*)
       host=${r#*@}; host=${host%%:*}; rest=${r#*:} ;;
+    *:*)
+      host=${r%%:*}; rest=${r#*:} ;;
     */*/*)
       host=${r%%/*}; rest=${r#*/} ;;
     */*)

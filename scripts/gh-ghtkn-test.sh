@@ -27,6 +27,7 @@ mkrepo mine-https-user origin=https://user@github.com/shiroinock/dotfiles.git
 mkrepo mine-scp-user origin=deploy@github.com:shiroinock/dotfiles.git
 mkrepo mine-ssh-host origin=ssh://git@ssh.github.com:443/shiroinock/dotfiles.git
 mkrepo mine-git-proto origin=git://github.com/shiroinock/dotfiles.git
+mkrepo mine-scp-nouser origin=github.com:shiroinock/dotfiles.git
 mkrepo gitlab origin=https://gitlab.com/someone/x.git
 mkdir -p "$work/nogit"
 
@@ -198,6 +199,9 @@ check none  mine -- pr review -a https://github.com/stablyai/orca/pull/1
 check read  mine -- pr checkout -f https://github.com/stablyai/orca/pull/1
 check write mine -- release create -p v1
 check none  mine -- label create -f x -R stablyai/orca
+check none  mine -- cache delete -a -R stablyai/orca
+check read  mine -- run list -a -R stablyai/orca
+check write mine-scp-nouser -- pr create --title t
 check none  mine -- pr create -f -R stablyai/orca
 check write fork -- pr create -f -R shiroinock/orca
 check read  mine -- api https://api.github.com/graphql -f 'query=query { viewer { login } }'
