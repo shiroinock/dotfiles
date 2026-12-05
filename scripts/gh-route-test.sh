@@ -30,12 +30,9 @@ expect abs-gh $'ghtkn GH_TOKEN:shiroinock/read\ngh token=set\nargv=[pr][view][1]
 out=$("$route" /nix/store/x-gh/bin/gh api --hostname github.com graphql -f 'query=mutation($threadId:ID!){x}' -f threadId=T </dev/null)
 expect graphql-mutation $'ghtkn GH_TOKEN:shiroinock/write\ngh token=set\nargv=[api][--hostname][github.com][graphql][-f][query=mutation($threadId:ID!){x}][-f][threadId=T]' "$out"
 
-# 読む query は none に落ちない(remote が無いので持ち主は決まらず none になるが、write には上げない)
+# 読む query は read のまま(write に上げない)
 out=$("$route" gh api --hostname github.com graphql -f 'query=query($o:String!){x}' </dev/null)
-case "$out" in
-  *shiroinock/write*) printf 'FAIL  gh-route graphql-query は write にしない\n%s\n' "$out"; fail=1 ;;
-  *) echo 'ok    gh-route graphql-query' ;;
-esac
+expect graphql-query $'ghtkn GH_TOKEN:shiroinock/read\ngh token=set\nargv=[api][--hostname][github.com][graphql][-f][query=query($o:String!){x}]' "$out"
 
 # private リポジトリの git fetch:read の App のトークンで git を流す(偽の git)
 mkdir -p "$work/bin"
@@ -49,6 +46,9 @@ out=$("$route" "$work/bin/git" -c credential.helper= fetch --quiet -- https://gi
 expect git-fetch $'ghtkn GH_TOKEN:shiroinock/read\ngit token=set\nargv=[-c][credential.helper=][fetch][--quiet][--][https://github.com/o/r.git][+refs/heads/main:x]' "$out"
 out=$(GH_TOKEN=t "$route" "$work/bin/git" fetch </dev/null)
 expect git-fetch-token $'git token=set\nargv=[fetch]' "$out"
+
+out=$(GITHUB_TOKEN=t "$route" "$work/bin/git" fetch </dev/null)
+expect git-fetch-github-token $'git token=unset\nargv=[fetch]' "$out"
 
 "$route" /bin/ls </dev/null >/dev/null 2>&1
 expect other-prog 2 "$?"

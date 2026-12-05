@@ -170,7 +170,7 @@ wrapper = ["/nix/store/…-gh-route/bin/gh-route"]
 
 hunk-review は gh を絶対パスに解決し、`wrapper + [<gh の絶対パス>, 引数…]` で起こす。private リポジトリの `git fetch` も `wrapper + [<git の絶対パス>, …]` で流れる(`[git] fetch_auth = "auto"`)。`gh-route` は先頭の basename で振り分ける。
 
-- gh:先頭を外し、上の要件のとおり引数・作業場所・環境・標準入力・終わりのコードをそのまま、dotfiles の gh の包みに `exec` で渡す(読む・書くと持ち主で App が決まる)。hunk-review のスレッドの resolve は `-R` なしの graphql の mutation で、空の作業場所から流れて持ち主が決まらないので、`query=mutation…` を含む `gh api` だけ `GH_GHTKN=write` にする(`GH_GHTKN` を自分で指定していればそれを尊重する)
+- gh:先頭を外し、上の要件のとおり引数・作業場所・環境・標準入力・終わりのコードをそのまま、dotfiles の gh の包みに `exec` で渡す(読む・書くと持ち主で App が決まる)。hunk-review のスレッドの resolve は `-R` なしの graphql の mutation で、空の作業場所から流れて持ち主が決まらないので、`query=mutation…` を含む `gh api` だけ `GH_GHTKN=write` にする(`GH_GHTKN` を自分で指定していればそれを尊重する)。mutation の引数はスレッドの ID だけで持ち主が分からないので、shiroinock 以外の PR のスレッドでも write の App で流れる。write の App は shiroinock にしか入っていないので、他人のリポジトリでは GitHub に断られる(権限は広がらない)
 - git:`GH_TOKEN`・`GITHUB_TOKEN` が無ければ `ghtkn exec -e GH_TOKEN:shiroinock/read -- git …` で流す。fetch の credential helper(`gh auth git-credential`)がそのトークンを使う。read の App が入っていない持ち主の private リポジトリは fetch できない
 - それ以外の先頭は、使い方を標準エラーに出して 2 で終わる
 
