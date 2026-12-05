@@ -14,20 +14,19 @@
 let
   owner = "shiroinock";
 
-  # client_id は秘密ではない。null のものは、ユーザーが App を作って値をもらうまでの空き。
-  # TODO: 4つの client_id を入れる(窓口経由でもらう)。
+  # client_id は秘密ではない。
   clientIds = {
-    none = null;
-    read = null;
-    git = null;
-    write = null;
+    none = "Iv23liFSozYf316fQ3n2";
+    read = "Iv23liPDnx6rEcM7CAgw";
+    git = "Iv23licpnlqGbDlZgcZY";
+    write = "Iv23liH8EUK2iEbet0Jn";
   };
 
   appName = role: "${owner}/${role}";
   appNames = lib.genAttrs [ "none" "read" "git" "write" ] appName;
 
   app = role: extra:
-    { name = appName role; client_id = if clientIds.${role} == null then "TODO-${role}-client-id" else clientIds.${role}; }
+    { name = appName role; client_id = clientIds.${role}; }
     // extra;
 
   ghtknConfig = {
