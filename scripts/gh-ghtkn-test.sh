@@ -77,7 +77,7 @@ check write mine -- run rerun 123 --failed
 check write mine -- workflow run ci.yml
 check write mine -- release create v1
 check write mine -- label create bug
-check write mine -- repo sync
+check read  mine -- repo sync
 
 # --- gh api ---
 check read  mine -- api repos/shiroinock/dotfiles/pulls
@@ -189,7 +189,16 @@ check gh    ghe -- pr list
 check gh    mine -- api --hostname ghe.example.com user
 check gh    mine -- api --hostname=ghe.example.com user
 check read  mine -- api --hostname github.com user
-check write mine -- repo sync -s stablyai/orca
+check read  mine -- repo sync -s stablyai/orca
+check write mine -- repo sync shiroinock/orca
+check read  fork -- repo sync
+check none  mine -- pr review -a https://github.com/stablyai/orca/pull/1
+check read  mine -- pr checkout -f https://github.com/stablyai/orca/pull/1
+check write mine -- release create -p v1
+check write mine -- pr comment 1 --body --hostname -F x
+check read  mine GH_TOKEN=x GH_GHTKN_WRAPPED=1 -- pr view 12
+check none  mine GH_TOKEN=x GH_GHTKN_WRAPPED=1 -- some-extension foo
+check gh    mine GH_TOKEN=x -- pr view 12
 check gh    mine -- __complete pr ''
 check read  mine GH_HOST=github.com -- pr list
 check write mine GH_GHTKN=write -- some-extension

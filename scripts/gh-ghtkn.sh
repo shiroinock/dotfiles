@@ -29,6 +29,11 @@ run_plain() {
 }
 
 # 1
+# ghtkn exec で流した gh の子(shell の alias・拡張・pre-push の hook など)は GH_TOKEN を継ぐ。
+# 包みが入れたトークンは印(GH_GHTKN_WRAPPED)で見分けて捨て、子の gh を分類し直す。
+if [ "${GH_GHTKN_WRAPPED:-}" = 1 ]; then
+  unset GH_TOKEN GITHUB_TOKEN GH_GHTKN_WRAPPED
+fi
 if [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
   run_plain token-in-env
 fi
@@ -43,6 +48,10 @@ fi
 # gh の各コマンドで値を取るものの和。コマンドによって値を取らない短いフラグ(pr view -w、pr merge -m・-r・-s など)は入れない。
 # 見落としても、向き先の取り違えは「App のトークンが他人のリポジトリで断られる」か「OAuth のまま」のどちらかで、権限は広がらない。
 takes_value() {
+  # 短いフラグ -a・-f・-p は、コマンドによって値を取らない(pr review -a、pr checkout -f、release create -p)
+  case "$1:${pos[0]:-}:${pos[1]:-}" in
+    -a:pr:review | -f:pr:checkout | -f:pr:co | -f:co: | -p:release:create | -p:release:new) return 1 ;;
+  esac
   case "$1" in
     -R | --repo | -X | --method | -H | --header | -f | --raw-field | -F | --field | --input | \
       -q | --jq | -t | --template | --hostname | -p | --preview | --cache | \
@@ -88,6 +97,7 @@ while [ "$j" -lt "${#args[@]}" ]; do
     --) break ;;
     --hostname=*) h=${a#--hostname=} ;;
     --hostname) h=${args[$((j + 1))]:-}; j=$((j + 1)) ;;
+    -*) if takes_value "$a"; then j=$((j + 1)); fi; j=$((j + 1)); continue ;;
     *) j=$((j + 1)); continue ;;
   esac
   if [ "${h,,}" != github.com ]; then
@@ -188,7 +198,9 @@ classify() {
     cache:list | cache:ls) echo read ;;
     cache:delete) echo write ;;
     repo:view | repo:clone | repo:list | repo:ls | repo:set-default | repo:gitignore | repo:license) echo read ;;
-    repo:sync) echo write ;;
+    # 引数も -R も無い repo sync は、手元のブランチを親から進めるだけ(GitHub へは書かない)
+    repo:sync)
+      if [ -n "${pos[2]:-}" ] || [[ " ${args[*]} " == *" -R"* || " ${args[*]} " == *" --repo"* ]]; then echo write; else echo read; fi ;;
     # 管理の権限(Administration)が要るもの、持ち主のリポジトリの外を作るものは App に載せない(none)
     api:*) classify_api ;;
     *) echo none ;;
@@ -370,4 +382,4 @@ if [ -n "$hint" ]; then
   printf ' %q' "${args[@]}" >&2
   printf '\n' >&2
 fi
-exec "$GHTKN" exec -e "GH_TOKEN:$app" -- "$GH" "${args[@]}"
+GH_GHTKN_WRAPPED=1 exec "$GHTKN" exec -e "GH_TOKEN:$app" -- "$GH" "${args[@]}"

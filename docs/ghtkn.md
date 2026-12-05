@@ -55,6 +55,7 @@ agent がロック中・止まっている・App のトークンが無いとき�
 |---|---|
 | gh | `gh-upstream <gh の引数…>`(`GH_TOKEN`・`GITHUB_TOKEN` を外し、`GH_CONFIG_DIR=~/.config/gh-upstream` で gh を流す) |
 | git の push(他人のリポジトリ) | `git -c credential.helper='!gh-upstream auth git-credential' push` |
+| git の push・clone(shiroinock 以外の持ち主、gist.github.com の自分の gist) | helper が何も返さないので、端末では git が Username を聞く。PAT は打たず、上の `-c credential.helper='!gh-upstream auth git-credential'` を付けて流す(gist も同じ形で、URL は `https://gist.github.com/…`) |
 | `gh pr checkout` した他人のフォークへの push | `GHTKN_GIT_APP=shiroinock/git git push`(フォークに shiroinock/git が入っていて、PR が「Allow edits by maintainers」のとき)。通らなければ上の OAuth の形 |
 
 `repo-baseline`・`repo-new` は、もとから gh のログイン(OAuth)を明示して使う形にしてある(リポジトリの作成・Administration・シークレットは App に載せていない)。どちらも人が手で流すコマンドで、launchd のジョブではない。週に1度の見回り(全リポジトリへの repo-baseline)は shiroinock/workflows の GitHub Actions(`baseline.yml`、fine-grained のトークン `BASELINE_TOKEN`)で、この設定とは関係ない。
