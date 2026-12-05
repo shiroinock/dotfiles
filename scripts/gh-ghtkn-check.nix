@@ -25,6 +25,23 @@ let
     owner = "shiroinock";
     apps = { none = "shiroinock/none"; read = "shiroinock/read"; write = "shiroinock/write"; };
   };
+  # gh-route の試験:標準入力と引数をそのまま出す偽の gh を包みの下に置く
+  fakeGhStdin = writeShellApplication {
+    name = "gh";
+    text = ''
+      if [ -n "''${GH_TOKEN:-}" ]; then echo "gh token=set"; else echo "gh token=unset"; fi
+      printf 'argv='; printf '[%s]' "$@"; echo
+      case " $* " in *" --input "*) echo "stdin=$(cat)" ;; esac
+      exit "''${FAKE_GH_EXIT:-0}"
+    '';
+  };
+  wrapperStdin = callPackage ./gh-ghtkn.nix {
+    gh = fakeGhStdin;
+    ghtkn = fakeGhtkn;
+    owner = "shiroinock";
+    apps = { none = "shiroinock/none"; read = "shiroinock/read"; write = "shiroinock/write"; };
+  };
+  route = callPackage ./gh-route.nix { ghBin = lib.getExe wrapperStdin; ghtknBin = lib.getExe fakeGhtkn; readApp = "shiroinock/read"; };
   fakeGhtknGit = writeShellApplication {
     name = "ghtkn";
     text = ''
@@ -39,4 +56,5 @@ runCommand "gh-ghtkn-test" { nativeBuildInputs = [ git ]; } ''
   set -o pipefail
   bash ${./gh-ghtkn-test.sh} ${lib.getExe wrapper} | tee $out
   bash ${./ghtkn-git-credential-test.sh} ${lib.getExe gitCredential} | tee -a $out
+  bash ${./gh-route-test.sh} ${lib.getExe route} | tee -a $out
 ''

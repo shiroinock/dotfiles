@@ -158,3 +158,22 @@ gh の呼び出しを「任意のコマンドで包む」と、この包みは�
 - 判定には、引数・作業場所(git の remote)・環境変数(`GH_REPO`・`GH_HOST`・`GH_TOKEN`・`GITHUB_TOKEN`)が要る。包む側は作業場所と環境を変えずに呼ぶ。
 - ghtkn が失敗したときは 111 で終わり、gh は流れない。包む側は 111 を「認証の用意が無い」として扱える。
 - OAuth が要る呼び出しは、包む側が `gh-upstream` を明示して呼ぶ(包みは OAuth に落とさない)。
+
+#### 実際の設定
+
+`ghtkn.nix` が、`gh-route`(`scripts/gh-route.nix`)を入れ、hunk-review の設定を Home Manager で置く(`$XDG_CONFIG_HOME/hunk-review/config.toml`)。ほかの節は書かず、既定のままにする。
+
+```toml
+[gh]
+wrapper = ["/nix/store/…-gh-route/bin/gh-route"]
+```
+
+hunk-review は gh を絶対パスに解決し、`wrapper + [<gh の絶対パス>, 引数…]` で起こす。private リポジトリの `git fetch` も `wrapper + [<git の絶対パス>, …]` で流れる(`[git] fetch_auth = "auto"`)。`gh-route` は先頭の basename で振り分ける。
+
+- gh:先頭を外し、上の要件のとおり引数・作業場所・環境・標準入力・終わりのコードをそのまま、dotfiles の gh の包みに `exec` で渡す(読む・書くと持ち主で App が決まる)。hunk-review のスレッドの resolve は `-R` なしの graphql の mutation で、空の作業場所から流れて持ち主が決まらないので、`query=mutation…` を含む `gh api` だけ `GH_GHTKN=write` にする(`GH_GHTKN` を自分で指定していればそれを尊重する)。mutation の引数はスレッドの ID だけで持ち主が分からないので、shiroinock 以外の PR のスレッドでも write の App で流れる。write の App は shiroinock にしか入っていないので、他人のリポジトリでは GitHub に断られる(権限は広がらない)
+- git:`GH_TOKEN`・`GITHUB_TOKEN` が無ければ `ghtkn exec -e GH_TOKEN:shiroinock/read -- git …` で流す。fetch の credential helper(`gh auth git-credential`)がそのトークンを使う。read の App が入っていない持ち主の private リポジトリは fetch できない
+- それ以外の先頭は、使い方を標準エラーに出して 2 で終わる
+
+試験は `checks.aarch64-darwin.gh-ghtkn`(偽の gh・git・ghtkn で、絶対パスの gh、read・write の振り分け、graphql の mutation、git fetch、標準入力・引数・終わりのコードの素通しを確かめる)。
+
+すでに手で置いた `config.toml` があると、Home Manager は上書きせず switch が止まる。そのときは中身を `[gh] wrapper` へ移して手のファイルを消す。
