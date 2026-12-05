@@ -50,7 +50,7 @@ fi
 takes_value() {
   # 短いフラグ -a・-f・-p は、コマンドによって値を取らない(pr review -a、pr checkout -f、release create -p)
   case "$1:${pos[0]:-}:${pos[1]:-}" in
-    -a:pr:review | -f:pr:checkout | -f:pr:co | -f:co:* | -f:label:create | -f:label:clone | -p:release:create | -p:release:new) return 1 ;;
+    -a:pr:review | -f:pr:checkout | -f:pr:co | -f:co:* | -f:pr:create | -f:pr:new | -f:label:create |-f:label:clone | -p:release:create | -p:release:new) return 1 ;;
   esac
   case "$1" in
     -R | --repo | -X | --method | -H | --header | -f | --raw-field | -F | --field | --input | \
@@ -137,6 +137,7 @@ classify_api() {
     j=$((j + 1))
   done
   method=${method^^}
+  endpoint=${endpoint#https://api.github.com}
   endpoint=${endpoint#/}
   if [ "$endpoint" = graphql ]; then
     # GraphQL はいつも POST。本文の query が1つの操作だけで、頭が query か { なら読む、mutation なら書く。

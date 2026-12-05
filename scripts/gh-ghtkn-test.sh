@@ -198,6 +198,9 @@ check none  mine -- pr review -a https://github.com/stablyai/orca/pull/1
 check read  mine -- pr checkout -f https://github.com/stablyai/orca/pull/1
 check write mine -- release create -p v1
 check none  mine -- label create -f x -R stablyai/orca
+check none  mine -- pr create -f -R stablyai/orca
+check write fork -- pr create -f -R shiroinock/orca
+check read  mine -- api https://api.github.com/graphql -f 'query=query { viewer { login } }'
 check none  mine -- label clone -f shiroinock/dotfiles -R stablyai/orca
 check read  mine -- co -f -R stablyai/orca 12
 check write mine-ssh-host -- pr create --title t

@@ -58,6 +58,8 @@ let
     name = "gh-upstream";
     text = ''
       unset GH_TOKEN GITHUB_TOKEN
+      # 拡張や shell alias の中の gh が包みに戻って App のトークンになるのを防ぐ
+      export GH_GHTKN=off
       export GH_CONFIG_DIR=${lib.escapeShellArg ghUpstreamConfigDir}
       exec ${lib.getExe pkgs.gh} "$@"
     '';
