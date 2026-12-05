@@ -41,7 +41,7 @@ let
     owner = "shiroinock";
     apps = { none = "shiroinock/none"; read = "shiroinock/read"; write = "shiroinock/write"; };
   };
-  route = callPackage ./gh-route.nix { ghBin = lib.getExe wrapperStdin; };
+  route = callPackage ./gh-route.nix { ghBin = lib.getExe wrapperStdin; ghtknBin = lib.getExe fakeGhtkn; readApp = "shiroinock/read"; };
   fakeGhtknGit = writeShellApplication {
     name = "ghtkn";
     text = ''

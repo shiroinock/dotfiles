@@ -53,7 +53,7 @@ let
   };
 
   # hunk-review の [gh] wrapper に置くコマンド。`gh-route gh <引数…>` の gh を外して、包みの gh に引数をそのまま渡す
-  gh-route = pkgs.callPackage ./scripts/gh-route.nix { ghBin = "${gh}/bin/gh"; };
+  gh-route = pkgs.callPackage ./scripts/gh-route.nix { ghBin = "${gh}/bin/gh"; ghtknBin = ghtkn; readApp = appNames.read; };
 
   # gh のログイン(OAuth)で gh を流す、明示のコマンド。ふだんの gh とは設定の場所を分ける。
   ghUpstreamConfigDir = "${config.xdg.configHome}/gh-upstream";

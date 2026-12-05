@@ -168,6 +168,12 @@ gh の呼び出しを「任意のコマンドで包む」と、この包みは�
 wrapper = ["/nix/store/…-gh-route/bin/gh-route"]
 ```
 
-hunk-review は `wrapper + ["gh", 引数…]` で起こすので、`gh-route gh <引数…>` になる。`gh-route` は先頭の `gh` を外し、上の要件のとおり引数・作業場所・環境・標準入力・終わりのコードをそのまま、dotfiles の gh の包みに `exec` で渡す(読む・書くと持ち主で App が決まる)。先頭が `gh` でなければ、使い方を標準エラーに出して 2 で終わる。試験は `checks.aarch64-darwin.gh-ghtkn`(偽の gh・ghtkn で、read・write の振り分けと標準入力の素通しを確かめる)。
+hunk-review は gh を絶対パスに解決し、`wrapper + [<gh の絶対パス>, 引数…]` で起こす。private リポジトリの `git fetch` も `wrapper + [<git の絶対パス>, …]` で流れる(`[git] fetch_auth = "auto"`)。`gh-route` は先頭の basename で振り分ける。
+
+- gh:先頭を外し、上の要件のとおり引数・作業場所・環境・標準入力・終わりのコードをそのまま、dotfiles の gh の包みに `exec` で渡す(読む・書くと持ち主で App が決まる)。hunk-review のスレッドの resolve は `-R` なしの graphql の mutation で、空の作業場所から流れて持ち主が決まらないので、`query=mutation…` を含む `gh api` だけ `GH_GHTKN=write` にする(`GH_GHTKN` を自分で指定していればそれを尊重する)
+- git:`GH_TOKEN`・`GITHUB_TOKEN` が無ければ `ghtkn exec -e GH_TOKEN:shiroinock/read -- git …` で流す。fetch の credential helper(`gh auth git-credential`)がそのトークンを使う。read の App が入っていない持ち主の private リポジトリは fetch できない
+- それ以外の先頭は、使い方を標準エラーに出して 2 で終わる
+
+試験は `checks.aarch64-darwin.gh-ghtkn`(偽の gh・git・ghtkn で、絶対パスの gh、read・write の振り分け、graphql の mutation、git fetch、標準入力・引数・終わりのコードの素通しを確かめる)。
 
 すでに手で置いた `config.toml` があると、Home Manager は上書きせず switch が止まる。そのときは中身を `[gh] wrapper` へ移して手のファイルを消す。
