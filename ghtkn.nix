@@ -9,7 +9,7 @@
 #   git   … git の push・pull(git_owner で shiroinock のリポジトリの git がこれになる)
 #   write … gh の書く操作(持ち主が shiroinock のとき)
 # トークンは agent に置き、refresh を有効にする。agent は launchd で常駐させ、ログインのたびに
-# `ghtkn-unlock`(= ghtkn agent unlock --enable-refresh)を1回流す。
+# `ghtkn agent unlock --enable-refresh` を1回流す。
 { pkgs, lib, config, ... }:
 let
   owner = "shiroinock";
@@ -67,18 +67,13 @@ let
 
   # git の credential helper。持ち主が shiroinock(か GHTKN_GIT_APP があるとき)だけ ghtkn に渡す
   ghtkn-git-credential = pkgs.callPackage ./scripts/ghtkn-git-credential.nix { inherit owner; };
-
-  ghtkn-unlock = pkgs.writeShellApplication {
-    name = "ghtkn-unlock";
-    text = ''exec ${ghtkn} agent unlock --enable-refresh "$@"'';
-  };
 in
 {
   # home.nix の自作スクリプト(watch-prs など)が、包みの gh と gh-upstream の設定の場所を使う。
   # subscope の launchd のジョブ(home.nix)は、ghtkn と read の App の名前を使う
   _module.args.ghtknShared = { inherit gh ghUpstreamConfigDir ghtkn appNames; };
 
-  home.packages = [ pkgs.ghtkn ghtkn-unlock gh gh-upstream ];
+  home.packages = [ pkgs.ghtkn gh gh-upstream ];
 
   xdg.configFile."ghtkn/ghtkn.yaml".source =
     (pkgs.formats.yaml { }).generate "ghtkn.yaml" ghtknConfig;
