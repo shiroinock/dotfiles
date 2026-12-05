@@ -36,6 +36,7 @@ gh と git の GitHub の認証は、[ghtkn](https://github.com/suzuki-shunsuke/
    1. `GH_GHTKN=off gh auth logout -h github.com`(ふだんの場所のログインを消す)
    2. `gh-upstream auth login --expiring -h github.com -p https`
    3. `gh-upstream auth status`(gh-upstream だけがログインしている)、`GH_GHTKN=off gh auth status`(ログインしていない)
+   4. `gh auth login` と `gh auth setup-git` は、`~/.gitconfig` に `[credential "https://github.com"]` と `[credential "https://gist.github.com"]` を書く(helper は、空の `helper =` と `!gh auth git-credential`)。これが `~/.config/git/config` の `ghtkn-git-credential` を上書きし、https の `git push` が `could not read Username` で止まる。`gh auth login` には、git の設定を書かせないオプションが無い(`gh auth login --help` で確かめた。`-p/--git-protocol` は使うプロトコルを決めるだけで、`--skip-ssh-key` は SSH の鍵の生成を飛ばすだけ)。ログインのあとは、`git config --global --remove-section 'credential.https://github.com'` と `git config --global --remove-section 'credential.https://gist.github.com'` で、`~/.gitconfig` に書かれた上の2つの節を消す。`git config --show-origin --get-all credential.https://github.com.helper` を流し、`~/.config/git/config` の `ghtkn-git-credential` だけが出ることを確かめる(`~/.gitconfig` の行が出たら、まだ残っている)
 6. 確かめる(どれもトークンを出さない):
    - `ghtkn info`(agent が動いていて、版が揃っているか)
    - `ghtkn exec -e GH_TOKEN:shiroinock/read -- gh auth status`(トークンの頭が `ghu_` で隠れて出る)
