@@ -25,6 +25,8 @@ mkrepo gitlab-up origin=https://github.com/shiroinock/x.git upstream=https://git
 mkrepo mine-ssh-user origin=ssh://git@github.com:22/shiroinock/dotfiles.git
 mkrepo mine-https-user origin=https://user@github.com/shiroinock/dotfiles.git
 mkrepo mine-scp-user origin=deploy@github.com:shiroinock/dotfiles.git
+mkrepo mine-ssh-host origin=ssh://git@ssh.github.com:443/shiroinock/dotfiles.git
+mkrepo mine-git-proto origin=git://github.com/shiroinock/dotfiles.git
 mkrepo gitlab origin=https://gitlab.com/someone/x.git
 mkdir -p "$work/nogit"
 
@@ -195,6 +197,11 @@ check read  fork -- repo sync
 check none  mine -- pr review -a https://github.com/stablyai/orca/pull/1
 check read  mine -- pr checkout -f https://github.com/stablyai/orca/pull/1
 check write mine -- release create -p v1
+check none  mine -- label create -f x -R stablyai/orca
+check none  mine -- label clone -f shiroinock/dotfiles -R stablyai/orca
+check read  mine -- co -f -R stablyai/orca 12
+check write mine-ssh-host -- pr create --title t
+check write mine-git-proto -- pr create --title t
 check write mine -- pr comment 1 --body --hostname -F x
 check read  mine GH_TOKEN=x GH_GHTKN_WRAPPED=1 -- pr view 12
 check none  mine GH_TOKEN=x GH_GHTKN_WRAPPED=1 -- some-extension foo

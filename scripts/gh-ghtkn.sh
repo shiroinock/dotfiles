@@ -50,7 +50,7 @@ fi
 takes_value() {
   # 短いフラグ -a・-f・-p は、コマンドによって値を取らない(pr review -a、pr checkout -f、release create -p)
   case "$1:${pos[0]:-}:${pos[1]:-}" in
-    -a:pr:review | -f:pr:checkout | -f:pr:co | -f:co: | -p:release:create | -p:release:new) return 1 ;;
+    -a:pr:review | -f:pr:checkout | -f:pr:co | -f:co:* | -f:label:create | -f:label:clone | -p:release:create | -p:release:new) return 1 ;;
   esac
   case "$1" in
     -R | --repo | -X | --method | -H | --header | -f | --raw-field | -F | --field | --input | \
@@ -224,7 +224,7 @@ owner_from=""
 owner_of_repo_ref() {
   local r=$1 host rest
   case "$r" in
-    https://* | http://* | ssh://*)
+    https://* | http://* | ssh://* | git://*)
       # user@ と :port を剥がす
       rest=${r#*://}; host=${rest%%/*}; rest=${rest#*/}
       host=${host#*@}; host=${host%%:*} ;;
@@ -238,7 +238,7 @@ owner_of_repo_ref() {
       return 1 ;;
   esac
   host=${host,,}
-  if [ "$host" != github.com ] && [ "$host" != www.github.com ]; then
+  if [ "$host" != github.com ] && [ "$host" != www.github.com ] && [ "$host" != ssh.github.com ]; then
     echo "!"; return 0
   fi
   [ -n "${rest%%/*}" ] || return 1
