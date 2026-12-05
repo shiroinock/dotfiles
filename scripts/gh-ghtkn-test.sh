@@ -22,6 +22,9 @@ git -C "$work/fork-default" config remote.origin.gh-resolved base
 mkrepo other origin=https://github.com/stablyai/orca.git
 mkrepo ghe origin=https://ghe.example.com/shiroinock/x.git
 mkrepo gitlab-up origin=https://github.com/shiroinock/x.git upstream=https://gitlab.com/someone/x.git
+mkrepo mine-ssh-user origin=ssh://git@github.com:22/shiroinock/dotfiles.git
+mkrepo mine-https-user origin=https://user@github.com/shiroinock/dotfiles.git
+mkrepo mine-scp-user origin=deploy@github.com:shiroinock/dotfiles.git
 mkrepo gitlab origin=https://gitlab.com/someone/x.git
 mkdir -p "$work/nogit"
 
@@ -109,7 +112,7 @@ check none  mine -- api graphql -f 'query=query { a } mutation { x }'
 # --- 決められないものは none ---
 check none  mine -- some-extension foo
 check none  mine -- pr frobnicate 1
-check none  mine -- co 12
+check read  mine -- co 12
 
 # --- App に載せない・gh だけで済むもの ---
 check gh    mine -- auth status
@@ -176,6 +179,18 @@ check gh    mine GH_TOKEN=x -- pr create --title t
 check gh    mine GITHUB_TOKEN=x -- pr list
 check gh    mine GH_GHTKN=off -- pr list
 check gh    mine GH_HOST=ghe.example.com -- pr list
+check write mine-ssh-user -- pr create --title t
+check write mine-https-user -- pr create --title t
+check write mine-scp-user -- pr create --title t
+check read  ghe -- search prs foo
+check read  ghe -- status
+check read  ghe -- api graphql -f 'query=query { viewer { login } }'
+check gh    ghe -- pr list
+check gh    mine -- api --hostname ghe.example.com user
+check gh    mine -- api --hostname=ghe.example.com user
+check read  mine -- api --hostname github.com user
+check write mine -- repo sync -s stablyai/orca
+check gh    mine -- __complete pr ''
 check read  mine GH_HOST=github.com -- pr list
 check write mine GH_GHTKN=write -- some-extension
 check none  mine GH_GHTKN=none -- pr create --title t

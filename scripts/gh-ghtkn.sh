@@ -70,11 +70,30 @@ while [ "$i" -lt "${#args[@]}" ]; do
     --) pos+=("${args[@]:$((i + 1))}"); break ;;
     --*=*) ;;
     -h | --help | --version) run_plain help ;;
+    -s)
+      # gh repo sync の -s は --source(値を取る)。ほかのコマンドの -s は値を取らない
+      if [ "${pos[0]:-}" = repo ] && [ "${pos[1]:-}" = sync ]; then i=$((i + 1)); fi ;;
     -*)
       if takes_value "$a"; then i=$((i + 1)); fi ;;
     *) pos+=("$a") ;;
   esac
   i=$((i + 1))
+done
+
+# gh api --hostname <github.com 以外> には、github.com の App のトークンを渡さない
+j=0
+while [ "$j" -lt "${#args[@]}" ]; do
+  a=${args[$j]}
+  case "$a" in
+    --) break ;;
+    --hostname=*) h=${a#--hostname=} ;;
+    --hostname) h=${args[$((j + 1))]:-}; j=$((j + 1)) ;;
+    *) j=$((j + 1)); continue ;;
+  esac
+  if [ "${h,,}" != github.com ]; then
+    run_plain "--hostname=$h"
+  fi
+  j=$((j + 1))
 done
 
 group=${pos[0]:-}
@@ -141,10 +160,10 @@ classify() {
   case "$group" in
     # 手元だけで済む(トークンを渡さない)
     "" | help | version | auth | config | alias | extension | ext | completion | preview | accessibility | \
-      a11y | credits)
+      a11y | credits | __complete | __completeNoDesc)
       echo plain; return ;;
     # 持ち主を問わずに読む
-    browse | search | status | attestation | at)
+    browse | search | status | attestation | at | co)
       echo read; return ;;
     # App に権限を載せていない(Secrets・Variables・Administration・Codespaces・Gists など)。gh-upstream で流す
     gist | codespace | cs | project | org | ssh-key | gpg-key | secret | variable | ruleset | rs | \
@@ -152,7 +171,7 @@ classify() {
       echo none; return ;;
   esac
   case "$group:$verb" in
-    pr:view | pr:list | pr:ls | pr:checks | pr:diff | pr:status | pr:checkout) echo read ;;
+    pr:view | pr:list | pr:ls | pr:checks | pr:diff | pr:status | pr:checkout | pr:co) echo read ;;
     pr:create | pr:new | pr:edit | pr:merge | pr:close | pr:reopen | pr:comment | pr:review | pr:ready | \
       pr:lock | pr:unlock | pr:update-branch | pr:revert) echo write ;;
     issue:view | issue:list | issue:ls | issue:status) echo read ;;
@@ -193,12 +212,12 @@ owner_from=""
 owner_of_repo_ref() {
   local r=$1 host rest
   case "$r" in
-    https://* | http://*)
-      rest=${r#*://}; host=${rest%%/*}; rest=${rest#*/} ;;
-    git@*:*)
-      host=${r#git@}; host=${host%%:*}; rest=${r#*:} ;;
-    ssh://*)
-      rest=${r#ssh://}; rest=${rest#*@}; host=${rest%%/*}; rest=${rest#*/} ;;
+    https://* | http://* | ssh://*)
+      # user@ と :port を剥がす
+      rest=${r#*://}; host=${rest%%/*}; rest=${rest#*/}
+      host=${host#*@}; host=${host%%:*} ;;
+    *@*:*)
+      host=${r#*@}; host=${host%%:*}; rest=${r#*:} ;;
     */*/*)
       host=${r%%/*}; rest=${r#*/} ;;
     */*)
@@ -314,6 +333,13 @@ fi
 
 if [ -z "$owner_from" ] && [ "$api_needs_remote" = 1 ]; then
   owner=$(remote_owner) && owner_from="remote"
+fi
+
+# github.com の remote が無い checkout でも、remote に依らないコマンド(search・status・api graphql など)は流す
+if [ "$owner" = "!" ] && [ "$owner_from" = remote ]; then
+  case "$group" in
+    search | status | attestation | at | api) owner=""; owner_from="" ;;
+  esac
 fi
 
 if [ "$owner" = "!" ]; then
