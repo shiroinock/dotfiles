@@ -19,6 +19,10 @@
   };
 
   outputs = { nixpkgs, nix-darwin, home-manager, subscope, ... }: {
+    # gh の包み(ghtkn.nix)の判定の試験。gh と ghtkn を偽物に差し替えて流す
+    checks.aarch64-darwin.gh-ghtkn =
+      nixpkgs.legacyPackages.aarch64-darwin.callPackage ./scripts/gh-ghtkn-check.nix { };
+
     darwinConfigurations."MacBook-Air" = nix-darwin.lib.darwinSystem {
       system = "aarch64-darwin";
       modules = [

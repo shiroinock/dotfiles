@@ -1,28 +1,35 @@
-{ pkgs, subscopePkg, lib, config, ... }:
+{ pkgs, subscopePkg, lib, config, ghtknShared, ... }:
 let
   codexFontFamily = "PlemolJP Console NF";
 
   # 自分の GitHub リポジトリに共通の設定(ワークフロー・シークレット・main の保護など)を入れるコマンドと、
   # リポジトリを作って同じ設定を入れるコマンド。中身は shiroinock/workflows にあり、テンプレートと同じ版を
-  # その場で取ってきて動かす(nix が PATH にあること)。
+  # その場で取ってきて動かす(nix が PATH にあること)。どちらも人が手で流すコマンド(launchd のジョブではない)。
+  # リポジトリの管理(作成・シークレット・ルールセット)は App に載せていないので、gh のログイン(OAuth、gh-upstream の設定の場所)で流す。
+  ghUpstreamEnv = ''
+    unset GH_TOKEN GITHUB_TOKEN
+    export GH_GHTKN=off GH_CONFIG_DIR=${lib.escapeShellArg ghtknShared.ghUpstreamConfigDir}
+  '';
   repo-baseline = pkgs.writeShellScriptBin "repo-baseline" ''
+    ${ghUpstreamEnv}
     exec nix run github:shiroinock/workflows#repo-baseline -- "$@"
   '';
   repo-new = pkgs.writeShellScriptBin "repo-new" ''
+    ${ghUpstreamEnv}
     exec nix run github:shiroinock/workflows#repo-new -- "$@"
   '';
 
   # PR の検査が落ち着くまで見張り、結果を1行ずつ出すスクリプト
   watch-prs = pkgs.writeShellApplication {
     name = "watch-prs";
-    runtimeInputs = [ pkgs.gh pkgs.jq pkgs.coreutils ];
+    runtimeInputs = [ ghtknShared.gh pkgs.jq pkgs.coreutils ];
     text = builtins.readFile ./scripts/watch-prs.sh;
   };
 
   # watch-prs で緑になった PR をマージコミットでマージするスクリプト
   merge-when-green = pkgs.writeShellApplication {
     name = "merge-when-green";
-    runtimeInputs = [ pkgs.gh watch-prs ];
+    runtimeInputs = [ ghtknShared.gh watch-prs ];
     text = builtins.readFile ./scripts/merge-when-green.sh;
   };
 
@@ -54,6 +61,9 @@ let
   );
 in
 {
+  # gh・git の認証を ghtkn(GitHub App の短命のトークン)に寄せる。gh は包み(PATH の gh)になる
+  imports = [ ./ghtkn.nix ];
+
   home.stateVersion = "25.05";
   home.username = "shiroino";
   home.homeDirectory = "/Users/shiroino";
@@ -70,24 +80,36 @@ in
 
   # subscope:開発系サブスクのクオータの使い方を測る。消費率は窓ごとの余りを見るためにこまめに、
   # GitHub の API を何十回も呼ぶ Action の artifact と課金の明細はたまに集める。
-  # claude(公式インストーラー版)は ~/.local/bin にあり、gh は subscope の wrapper が持つ。
+  # claude(公式インストーラー版)は ~/.local/bin にあり、gh は subscope の wrapper が持つ(PATH の gh の包みは通らない)。
+  # gh を呼ぶのは github のジョブだけ(actions・github)。読むだけなので、ghtkn exec で read の App のトークンを
+  # GH_TOKEN に入れて流す(Actions R・Metadata R と、課金の明細に Account の Plan R)。agent が閉じている間の回は失敗し、
+  # 次の回で埋まる。App のトークンで課金の明細が読めなければ、subscopeGh を "upstream" にして gh のログイン
+  # (OAuth、gh-upstream の設定の場所)に戻す(docs/ghtkn.md)。
   launchd.agents = let
-    subscopeAgent = name: interval: sources: {
+    subscopeGh = "app"; # "app" | "upstream"
+    subscope = lib.getExe subscopePkg;
+    subscopeAgent = name: interval: sources: { gh ? false }: {
       enable = true;
       config = {
-        ProgramArguments = [ (lib.getExe subscopePkg) "collect" ] ++ lib.concatMap (s: [ "--only" s ]) sources;
+        ProgramArguments =
+          lib.optionals (gh && subscopeGh == "app") [ ghtknShared.ghtkn "exec" "-e" "GH_TOKEN:${ghtknShared.appNames.read}" "--" ]
+          ++ [ subscope "collect" ] ++ lib.concatMap (s: [ "--only" s ]) sources;
         StartInterval = interval;
         RunAtLoad = true;
         ProcessType = "Background";
         LowPriorityIO = true;
-        EnvironmentVariables.PATH = "${config.home.homeDirectory}/.local/bin:/usr/bin:/bin";
+        EnvironmentVariables = {
+          PATH = "${config.home.homeDirectory}/.local/bin:/usr/bin:/bin";
+        } // lib.optionalAttrs (gh && subscopeGh == "upstream") {
+          GH_CONFIG_DIR = ghtknShared.ghUpstreamConfigDir;
+        };
         StandardOutPath = "/dev/null";
         StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/subscope-${name}.log";
       };
     };
   in {
-    subscope-quota = subscopeAgent "quota" 900 [ "claude-usage" "claude" "codex" ];
-    subscope-github = subscopeAgent "github" 21600 [ "actions" "github" ];
+    subscope-quota = subscopeAgent "quota" 900 [ "claude-usage" "claude" "codex" ] { };
+    subscope-github = subscopeAgent "github" 21600 [ "actions" "github" ] { gh = true; };
   };
 
   # パッケージ
@@ -96,7 +118,7 @@ in
     # Git
     git
     git-lfs
-    gh
+    # gh は ghtkn.nix の包み
     gitleaks
 
     # GUI アプリ（Nix管理）
@@ -275,16 +297,7 @@ in
       push.autoSetupRemote = true;
       pull.rebase = true;
       core.hooksPath = "${git-hooks}";
-      # github.com の認証は gh に任せる。Nix の git の system gitconfig は credential.helper に
-      # osxkeychain を入れているので、darwin-rebuild で git の store のパスが替わるたびに、
-      # キーチェーンが見知らぬプログラム扱いしてパスワードを聞いてくる。
-      # helper は system → global の順に積み重なるため、先に空の値を置いてそれまでの helper
-      # (osxkeychain)を外してから gh を足す。gh は PATH に頼らず store のパスで呼ぶ
-      # (launchd や GUI アプリから git が動くときも見つかるように)。
-      # ホストは programs.gh の gitCredentialHelper の既定に合わせて gist.github.com も含める。
-      credential = lib.genAttrs [ "https://github.com" "https://gist.github.com" ] (_: {
-        helper = [ "" "!${lib.getExe pkgs.gh} auth git-credential" ];
-      });
+      # github.com の認証は ghtkn.nix
     };
   };
 
