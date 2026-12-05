@@ -52,6 +52,9 @@ let
     meta.mainProgram = "gh";
   };
 
+  # hunk-review の [gh] wrapper に置くコマンド。`gh-route gh <引数…>` の gh を外して、包みの gh に引数をそのまま渡す
+  gh-route = pkgs.callPackage ./scripts/gh-route.nix { ghBin = "${gh}/bin/gh"; };
+
   # gh のログイン(OAuth)で gh を流す、明示のコマンド。ふだんの gh とは設定の場所を分ける。
   ghUpstreamConfigDir = "${config.xdg.configHome}/gh-upstream";
   gh-upstream = pkgs.writeShellApplication {
@@ -73,7 +76,13 @@ in
   # subscope の launchd のジョブ(home.nix)は、ghtkn と read の App の名前を使う
   _module.args.ghtknShared = { inherit gh ghUpstreamConfigDir ghtkn appNames; };
 
-  home.packages = [ pkgs.ghtkn gh gh-upstream ];
+  home.packages = [ pkgs.ghtkn gh gh-upstream gh-route ];
+
+  # hunk-review は素の gh を起こすので、gh の呼び出しを gh-route で包む(wrapper + ["gh", 引数…])。ほかの節は既定のまま
+  xdg.configFile."hunk-review/config.toml".text = ''
+    [gh]
+    wrapper = [${builtins.toJSON (lib.getExe gh-route)}]
+  '';
 
   xdg.configFile."ghtkn/ghtkn.yaml".source =
     (pkgs.formats.yaml { }).generate "ghtkn.yaml" ghtknConfig;

@@ -158,3 +158,16 @@ gh の呼び出しを「任意のコマンドで包む」と、この包みは�
 - 判定には、引数・作業場所(git の remote)・環境変数(`GH_REPO`・`GH_HOST`・`GH_TOKEN`・`GITHUB_TOKEN`)が要る。包む側は作業場所と環境を変えずに呼ぶ。
 - ghtkn が失敗したときは 111 で終わり、gh は流れない。包む側は 111 を「認証の用意が無い」として扱える。
 - OAuth が要る呼び出しは、包む側が `gh-upstream` を明示して呼ぶ(包みは OAuth に落とさない)。
+
+#### 実際の設定
+
+`ghtkn.nix` が、`gh-route`(`scripts/gh-route.nix`)を入れ、hunk-review の設定を Home Manager で置く(`$XDG_CONFIG_HOME/hunk-review/config.toml`)。ほかの節は書かず、既定のままにする。
+
+```toml
+[gh]
+wrapper = ["/nix/store/…-gh-route/bin/gh-route"]
+```
+
+hunk-review は `wrapper + ["gh", 引数…]` で起こすので、`gh-route gh <引数…>` になる。`gh-route` は先頭の `gh` を外し、上の要件のとおり引数・作業場所・環境・標準入力・終わりのコードをそのまま、dotfiles の gh の包みに `exec` で渡す(読む・書くと持ち主で App が決まる)。先頭が `gh` でなければ、使い方を標準エラーに出して 2 で終わる。試験は `checks.aarch64-darwin.gh-ghtkn`(偽の gh・ghtkn で、read・write の振り分けと標準入力の素通しを確かめる)。
+
+すでに手で置いた `config.toml` があると、Home Manager は上書きせず switch が止まる。そのときは中身を `[gh] wrapper` へ移して手のファイルを消す。
