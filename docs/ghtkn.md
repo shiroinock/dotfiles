@@ -30,7 +30,7 @@ gh と git の GitHub の認証は、[ghtkn](https://github.com/suzuki-shunsuke/
 
 1. 4つの App を作り(または直し)、client_id を `ghtkn.nix` の `clientIds` に入れる。
 2. `darwin-rebuild switch --flake .` で入れる。launchd の user agent `org.nix-community.home.ghtkn-agent` が `ghtkn agent start` を常駐させる(ロックした状態で立ち上がる)。
-3. `ghtkn-unlock` を流す(中身は `ghtkn agent unlock --enable-refresh`)。初めての回で passphrase を決める。
+3. `ghtkn agent unlock --enable-refresh` を流す。初めての回で passphrase を決める。
 4. App ごとに一度だけ device flow を通す:`ghtkn auth shiroinock/none`、`ghtkn auth shiroinock/read`、`ghtkn auth shiroinock/git`、`ghtkn auth shiroinock/write`。refresh を有効にしているので、あとは期限が来ても agent が黙って更新する(使わないまま 7 日たった App は、もう一度 `ghtkn auth`)。
 5. gh のログインを、ふだんの場所から `gh-upstream` の場所(`~/.config/gh-upstream`)へ移し、期限付きのトークンにし直す。順番を守る(キーチェーンの項目は、どちらの場所のログインでも同じ名前を使うため、先に消してから入れ直す)。
    1. `GH_GHTKN=off gh auth logout -h github.com`(ふだんの場所のログインを消す)
@@ -45,9 +45,9 @@ gh と git の GitHub の認証は、[ghtkn](https://github.com/suzuki-shunsuke/
    - `gh-upstream auth login --expiring` が効いたか:`gh-upstream auth status` でトークンの頭(隠れて出る)が `ghu_` なら期限付き、`gho_` なら期限が無い。`gho_` のままなら報告する(OAuth のトークンは取り消すまで効く)
    - 課金の明細が read の App のトークンで読めるか:`ghtkn exec -e GH_TOKEN:shiroinock/read -- gh api "users/shiroinock/settings/billing/usage?year=$(date +%Y)&month=$(date +%-m)" --silent && echo ok`(中身は出さない)。あわせて `launchctl kickstart gui/$(id -u)/org.nix-community.home.subscope-github` のあと `~/Library/Logs/subscope-github.log` に失敗が出ていないか。読めなければ、下の「subscope を OAuth に戻す」
 
-ログインのたび(と、`darwin-rebuild switch` で agent が立て直されたとき)に、`ghtkn-unlock` を1回流す。離席のときは `ghtkn agent lock` で閉じられる。
+ログインのたび(と、`darwin-rebuild switch` で agent が立て直されたとき)に、`ghtkn agent unlock --enable-refresh` を1回流す。離席のときは `ghtkn agent lock` で閉じられる。
 
-agent がロック中・止まっている・App のトークンが無いとき、gh と shiroinock のリポジトリへの git は失敗する(OAuth には落とさない)。エラーに `ghtkn` の名前が出たら、`ghtkn-unlock` か `ghtkn auth <app>` を流す。
+agent がロック中・止まっている・App のトークンが無いとき、gh と shiroinock のリポジトリへの git は失敗する(OAuth には落とさない)。エラーに `ghtkn` の名前が出たら、`ghtkn agent unlock --enable-refresh` か `ghtkn auth <app>` を流す。
 
 ## OAuth を明示して使う
 
