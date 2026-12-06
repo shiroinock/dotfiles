@@ -33,7 +33,7 @@ nix は、この Mac の nix daemon と store をそのまま使う。
    ```sh
    token=$(gh-upstream api -X POST repos/shiroinock/garenne/actions/runners/registration-token --jq .token) \
      && [ -n "$token" ] \
-     && printf %s "$token" | sudo sh -c 'umask 077; f=/var/lib/github-runners/.garenne.token.new; cat > "$f" && chown _github-runner "$f" && mv "$f" /var/lib/github-runners/garenne.token'
+     && printf %s "$token" | sudo sh -c 'umask 077; f=/var/lib/github-runners/.garenne.token.new; cat > "$f" && chown _github-runner "$f" && mv "$f" /var/lib/github-runners/garenne.token || { rm -f "$f"; exit 1; }'
    unset token
    ```
 
@@ -48,11 +48,11 @@ nix は、この Mac の nix daemon と store をそのまま使う。
 1. 止める:`sudo launchctl bootout system/org.nixos.github-runner-garenne`
 2. `sudo rm /var/lib/github-runners/garenne/.runner`
 3. 上の「登録する」の 2 でトークンを置く。
-4. 戻す:`sudo launchctl bootstrap system /Library/LaunchDaemons/org.nixos.github-runner-garenne.plist`(または switch し直す)
+4. 戻す:`sudo launchctl bootstrap system /Library/LaunchDaemons/org.nixos.github-runner-garenne.plist`(switch では戻らない。plist が変わらないと load し直さないため)
 5. `garenne` が Idle になったら、すぐトークンを消す。
 
 `github-runner.nix` の `url`・`extraLabels` を変えたときも、switch のあとで同じように登録し直す(登録の情報が残っている間は、変えても反映されない)。属性名 `garenne` は runner の名前で、変えると状態・作業場所・ログのパスも変わる。
 
 登録の間は、トークンが `config.sh` の引数として `ps` に見える(nix-darwin のモジュールの作り)。1 時間で切れるトークンで、登録が済めば消す。
 
-ログは `/var/log/github-runners/garenne/launchd-stderr.log` を見る。しばらく使わないときは、上の 1 の `bootout` で止めておく(直らない失敗のまま 5 分ごとに起き直し続けるのを止める)。
+ログは `/var/log/github-runners/garenne/launchd-stderr.log` を見る。直らない失敗のまま 5 分ごとに起き直し続けるのを止めるなら、上の 1 の `bootout` で止める。止まるのは次の再起動か、plist の変わる switch まで。ずっと止めるなら `github-runner.nix` で `enable = false` にして switch する。
