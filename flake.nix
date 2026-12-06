@@ -27,8 +27,9 @@
       system = "aarch64-darwin";
       modules = [
         ./system.nix
+        ./github-runner.nix
         home-manager.darwinModules.home-manager
-        ({ lib, ... }: {
+        (_: {
           home-manager.useGlobalPkgs = true;
           home-manager.extraSpecialArgs = {
             subscopePkg = subscope.packages.aarch64-darwin.default;
