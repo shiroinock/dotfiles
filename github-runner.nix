@@ -1,0 +1,23 @@
+# garenne(非公開)の CI の aarch64-darwin を、この Mac で流す self-hosted runner。
+#
+# - 登録はリポジトリ単位で shiroinock/garenne だけ。公開リポジトリには付けない
+#   (フォークの PR が、この Mac でコードを走らせるため)。
+# - job は専用のユーザー _github-runner(nix-darwin が作る。管理者でない)で走る。
+#   shiroino のホーム・鍵・1Password・ghtkn には触れない。
+# - 作業場所は runner の既定(/var/lib/github-runners/_work/garenne)、
+#   状態は /var/lib/github-runners/garenne、ログは /var/log/github-runners/garenne。
+# - nix はこの Mac の nix daemon を使う(PATH に config.nix.package が入る)。
+#
+# 登録のトークンは tokenFile に置く(値は nix store に入れない)。手順は docs/github-runner.md。
+_:
+{
+  services.github-runners.garenne = {
+    enable = true;
+    url = "https://github.com/shiroinock/garenne";
+    tokenFile = "/var/lib/github-runners/garenne.token";
+    # 既定のラベル(self-hosted・macOS・ARM64)に、garenne 専用の名前を足す。
+    extraLabels = [ "garenne-darwin" ];
+    # 同じ名前の runner が GitHub に残っていたら置き換える(登録し直しのとき)。
+    replace = true;
+  };
+}
