@@ -9,7 +9,7 @@
 # - nix はこの Mac の nix daemon を使う(PATH に config.nix.package が入る)。
 #
 # 登録のトークンは tokenFile に置く(値は nix store に入れない)。手順は docs/github-runner.md。
-_:
+{ lib, ... }:
 {
   services.github-runners.garenne = {
     enable = true;
@@ -19,5 +19,9 @@ _:
     extraLabels = [ "garenne-darwin" ];
     # 同じ名前の runner が GitHub に残っていたら置き換える(登録し直しのとき)。
     replace = true;
+    # 属性名 garenne が runner の名前と、状態・作業場所・ログのパスになる。
+    # nix-darwin のモジュールは ephemeral でないとき KeepAlive を落とす(null になる)ので、
+    # 落ちたら 30 秒(ThrottleInterval)おきに起動し直すよう、ここで決める。
+    serviceOverrides.KeepAlive = lib.mkForce true;
   };
 }

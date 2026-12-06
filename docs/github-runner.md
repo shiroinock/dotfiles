@@ -27,7 +27,7 @@ nix は、この Mac の nix daemon と store をそのまま使う。
 
 登録には 1 時間で切れる登録トークンを使い、登録が済んだら消す。長く使う管理権のトークンは置かない。値は画面に出さない。
 
-1. `sudo darwin-rebuild switch --flake ~/dotfiles`。`_github-runner` のユーザーと launchd のデーモン `org.nixos.github-runner-garenne` ができる。トークンが無い間は、デーモンが 30 秒ごとに起動し直す。
+1. `sudo darwin-rebuild switch --flake ~/dotfiles`。`_github-runner` のユーザーと launchd のデーモン `org.nixos.github-runner-garenne` ができる。トークンが無い間は登録に失敗して終わり、30 秒ごとに起動し直す(`KeepAlive`)。
 2. 登録トークンを取って置く(リポジトリの管理権が要るので gh-upstream で):
 
    ```sh
@@ -42,14 +42,15 @@ nix は、この Mac の nix daemon と store をそのまま使う。
 
 ## 登録し直す
 
-14 日つながらずに GitHub が runner を消したときなどは、登録の情報を消してから、上の 2・3 をやり直す。
+14 日つながらずに GitHub が runner を消したときなどは、次の順でやり直す。登録は、デーモンが起動したときに `.runner` が無いときだけ走る。
 
-```sh
-sudo rm /var/lib/github-runners/garenne/.runner
-```
+1. `sudo rm /var/lib/github-runners/garenne/.runner`
+2. 上の「登録する」の 2 でトークンを置く。
+3. `sudo launchctl kickstart -k system/org.nixos.github-runner-garenne` で起動し直す(30 秒待てば自分でも起き直す)。
+4. `garenne` が Idle になったら、トークンを消す。
 
-登録は、デーモンが起動したときに `.runner` が無いときだけ走る。トークンを置いたあと、動いているデーモンを起動し直す:`sudo launchctl kickstart -k system/org.nixos.github-runner-garenne`
+`github-runner.nix` の `url`・`extraLabels` を変えたときも、switch のあとで同じように登録し直す(登録の情報が残っている間は、変えても反映されない)。属性名 `garenne` は runner の名前で、変えると状態・作業場所・ログのパスも変わる。
 
-`github-runner.nix` の `url`・`extraLabels`・`name` を変えたときも、switch のあとで同じように登録し直す(登録の情報が残っている間は、変えても反映されない)。
+登録の間は、トークンが `config.sh` の引数として `ps` に見える(nix-darwin のモジュールの作り)。1 時間で切れるトークンで、登録が済めば消す。
 
 ログは `/var/log/github-runners/garenne/launchd-stderr.log` を見る。
