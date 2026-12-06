@@ -38,7 +38,7 @@ nix は、この Mac の nix daemon と store をそのまま使う。
    ```
 
    取れなかったときは何も書かない。`_github-runner` が読めるようにしてから置く。
-3. `sudo launchctl kickstart -k system/org.nixos.github-runner-garenne` で起動し直す(待てば 5 分以内に自分でも起き直す)。
+3. `sudo launchctl kickstart system/org.nixos.github-runner-garenne` で起こす(`-k` は付けない。もう動いて登録している途中なら、そのままにする。待てば 5 分以内に自分でも起き直す)。
 4. garenne の Settings → Actions → Runners で `garenne` が Idle になったら、すぐトークンを消す:`sudo rm /var/lib/github-runners/garenne.token`。トークンのファイルは job からも読めるので、消すまでは garenne に PR を push しない。
 
 ## 登録し直す
