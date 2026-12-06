@@ -9,6 +9,8 @@
 - job は nix-darwin が作る専用のユーザー `_github-runner`(管理者でない)で走る。shiroino のホーム・鍵・1Password・ghtkn には触れない。
 - garenne の workflow の job にも、非公開のリポジトリで、PR なら head が同じリポジトリのときだけ流す `if` を付けている(二重の守り。フォークの PR は workflow を書き換えられるので、頼りにはしない)。
 - runner の自動更新は止めている(nixpkgs の github-runner の版で上がる)。
+- ephemeral にはしていない(毎回の登録に長く使うトークンが要るため)。作業場所は起動のたびに空にするが、job の間では残り、job は状態のディレクトリ(登録の情報を含む)も読める。garenne の PR の作者は持ち主と、持ち主の Renovate・Claude だけという前提に立つ。
+- job の nix は、この Mac の nix daemon と store を共有する。darwin では nix の sandbox が既定で切れているので、job のビルドは sandbox の外で nixbld のユーザーとして走る。
 
 ## 場所
 
@@ -29,11 +31,13 @@ nix は、この Mac の nix daemon と store をそのまま使う。
 2. 登録トークンを取って置く(リポジトリの管理権が要るので gh-upstream で):
 
    ```sh
-   gh-upstream api -X POST repos/shiroinock/garenne/actions/runners/registration-token --jq .token \
-     | sudo sh -c 'umask 077; cat > /var/lib/github-runners/garenne.token && chown _github-runner /var/lib/github-runners/garenne.token'
+   token=$(gh-upstream api -X POST repos/shiroinock/garenne/actions/runners/registration-token --jq .token) \
+     && [ -n "$token" ] \
+     && printf %s "$token" | sudo sh -c 'umask 077; f=/var/lib/github-runners/.garenne.token.new; cat > "$f" && chown _github-runner "$f" && mv "$f" /var/lib/github-runners/garenne.token'
+   unset token
    ```
 
-   ファイルができると、デーモンが登録して動き出す。
+   取れなかったときは何も書かない。`_github-runner` が読めるようにしてから置くので、ファイルができると、デーモンが登録して動き出す。
 3. garenne の Settings → Actions → Runners で `garenne` が Idle になったら、トークンを消す:`sudo rm /var/lib/github-runners/garenne.token`
 
 ## 登録し直す
@@ -43,5 +47,9 @@ nix は、この Mac の nix daemon と store をそのまま使う。
 ```sh
 sudo rm /var/lib/github-runners/garenne/.runner
 ```
+
+登録は、デーモンが起動したときに `.runner` が無いときだけ走る。トークンを置いたあと、動いているデーモンを起動し直す:`sudo launchctl kickstart -k system/org.nixos.github-runner-garenne`
+
+`github-runner.nix` の `url`・`extraLabels`・`name` を変えたときも、switch のあとで同じように登録し直す(登録の情報が残っている間は、変えても反映されない)。
 
 ログは `/var/log/github-runners/garenne/launchd-stderr.log` を見る。
