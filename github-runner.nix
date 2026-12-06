@@ -21,7 +21,11 @@
     replace = true;
     # 属性名 garenne が runner の名前と、状態・作業場所・ログのパスになる。
     # nix-darwin のモジュールは ephemeral でないとき KeepAlive を落とす(null になる)ので、
-    # 落ちたら 30 秒(ThrottleInterval)おきに起動し直すよう、ここで決める。
-    serviceOverrides.KeepAlive = lib.mkForce true;
+    # 失敗で終わったら起動し直すよう、ここで決める。直らない失敗(登録が消えた、トークンが無い)で
+    # 空回りしても GitHub とログを叩きすぎないよう、間は 5 分あける。
+    serviceOverrides = {
+      KeepAlive = lib.mkForce { SuccessfulExit = false; };
+      ThrottleInterval = lib.mkForce 300;
+    };
   };
 }
