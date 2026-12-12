@@ -176,9 +176,7 @@ in
   '';
 
   home.activation.configureInputSources = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${pkgs.python3}/bin/python ${./config/macos/configure-input-sources.py} \
-      "${config.home.homeDirectory}/Library/Preferences/com.apple.HIToolbox.plist"
-    /usr/bin/killall cfprefsd 2>/dev/null || true
+    run ${pkgs.python3}/bin/python ${./config/macos/configure-input-sources.py}
   '';
 
   # Starship
