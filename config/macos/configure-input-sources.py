@@ -34,7 +34,7 @@ def main() -> int:
 
     # plist を直接書き換えると cfprefsd のキャッシュに上書きされうるので、defaults を通す。
     exported = subprocess.run(
-        [DEFAULTS, "export", domain, "-"], check=True, capture_output=True
+        [DEFAULTS, "export", domain, "-"], check=True, stdout=subprocess.PIPE
     ).stdout
     data = plistlib.loads(exported)
 
@@ -55,6 +55,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, subprocess.CalledProcessError, plistlib.InvalidFileException) as e:
+    except Exception as e:
         # 入力ソースを足せなくても switch は止めない(画面から手で足せる)。
         print(f"warning: could not configure azooKey input source: {e}", file=sys.stderr)
