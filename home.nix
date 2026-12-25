@@ -166,7 +166,7 @@ in
 
   home.activation.installNpmGlobals = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     export PATH="${pkgs.nodejs_22}/bin:$PATH"
-    NPM_CONFIG_PREFIX="$HOME/.npm-global" ${pkgs.nodejs_22}/bin/npm install -g @aikidosec/safe-chain@1.5.3 secretlint @secretlint/secretlint-rule-preset-recommend 2>/dev/null || true
+    NPM_CONFIG_PREFIX="$HOME/.npm-global" ${pkgs.nodejs_22}/bin/npm install -g @aikidosec/safe-chain@1.5.32 secretlint @secretlint/secretlint-rule-preset-recommend 2>/dev/null || true
   '';
 
   home.activation.configureCodexFonts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
