@@ -1,4 +1,4 @@
-{ pkgs, subscopePkg, lib, config, ghtknShared, ... }:
+{ pkgs, subscopePkg, terrierPkg, lib, config, ghtknShared, ... }:
 let
   codexFontFamily = "PlemolJP Console NF";
 
@@ -115,6 +115,7 @@ in
   # パッケージ
   home.packages = with pkgs; [
     subscopePkg
+    terrierPkg
     # Git
     git
     git-lfs

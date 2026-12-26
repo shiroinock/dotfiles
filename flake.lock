@@ -79,7 +79,8 @@
         "home-manager": "home-manager",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
-        "subscope": "subscope"
+        "subscope": "subscope",
+        "terrier": "terrier"
       }
     },
     "subscope": {
@@ -115,6 +116,26 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "terrier": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798270458,
+        "narHash": "sha256-sAimOM9Uon374Hvcl3ttdxNxqgU3emYbv4o8PjmV6lw=",
+        "owner": "shiroinock",
+        "repo": "terrier",
+        "rev": "29733ddfb573efa541836566f91fd526fd42275f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shiroinock",
+        "repo": "terrier",
         "type": "github"
       }
     }
