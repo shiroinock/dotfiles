@@ -16,9 +16,14 @@
       url = "github:shiroinock/subscope";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # 資料の置き場の CLI と、その launchd の設定(terrier.nix)
+    terrier = {
+      url = "github:shiroinock/terrier";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, nix-darwin, home-manager, subscope, ... }: {
+  outputs = { nixpkgs, nix-darwin, home-manager, subscope, terrier, ... }: {
     # gh の包み(ghtkn.nix)の判定の試験。gh と ghtkn を偽物に差し替えて流す
     checks.aarch64-darwin.gh-ghtkn =
       nixpkgs.legacyPackages.aarch64-darwin.callPackage ./scripts/gh-ghtkn-check.nix { };
@@ -27,11 +32,14 @@
       system = "aarch64-darwin";
       modules = [
         ./system.nix
+        terrier.darwinModules.default
+        ./terrier.nix
         home-manager.darwinModules.home-manager
         ({ lib, ... }: {
           home-manager.useGlobalPkgs = true;
           home-manager.extraSpecialArgs = {
             subscopePkg = subscope.packages.aarch64-darwin.default;
+            terrierPkg = terrier.packages.aarch64-darwin.default;
           };
           home-manager.useUserPackages = true;
           home-manager.backupFileExtension = "backup";
