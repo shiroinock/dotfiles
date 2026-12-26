@@ -5,7 +5,7 @@
   # Nix の設定
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   # 毎週日曜の 3:15 に root で流す(スリープ中なら、起きたときに流れる)。
-  # 14 日より古い世代を消すので、それより前の世代には rollback できない。いまの世代は残る。
+  # 14 日前に使っていた世代と、それより新しい世代は残る。もっと前の世代には rollback できなくなる。
   nix.gc = {
     automatic = true;
     options = "--delete-older-than 14d";

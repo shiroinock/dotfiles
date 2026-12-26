@@ -30,7 +30,7 @@ nix flake update
 ## Key Details
 
 - nixpkgs チャネルは **unstable** を使用
-- `nix.gc` が週に1度、14 日より古い世代と、どこからも使われていない store のパスを消す。`nix build` の `result` のリンクを消したものや `nix develop` の環境も消え、次に使うときに取り直す
+- `nix.gc` が週に1度、14 日前に使っていた世代より古い世代と、どこからも使われていない store のパスを消す。`result` のリンクが無いビルドや `nix develop` の環境も消え、次に使うときに取り直す。開いたままの `nix develop` のシェルも守られないので、日をまたいで開いておくなら `nix develop --profile <パス>` で入る
 - Homebrew は主に GUI アプリ (casks) 用。`onActivation.cleanup = "uninstall"` なので、switch のたびに system.nix に書いていない formula・cask は消える(`brew bundle --force-cleanup`)。手で `brew install` したものも残らないので、残したいものは `brews`・`casks` に足す
 - zsh の `compinit` は Home Manager 側で `-u` 付きで実行し、system.nix 側では無効化している
 - npm グローバルパッケージは `~/.npm-global` に配置（nix store が read-only のため）
