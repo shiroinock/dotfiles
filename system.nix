@@ -30,7 +30,6 @@
   homebrew = {
     enable = true;
     taps = [
-      "docker/tap"
       "stablyai/orca"
     ];
     brews = [
@@ -41,8 +40,6 @@
       "1password-cli"
       "azookey"
       "blender"
-      # Docker Sandboxes の CLI。使い捨ての microVM の中でエージェントを動かす(試し中)
-      "docker/tap/sbx"
       "ghostty"
       "karabiner-elements"
       # bare "orca" is the unrelated Plotly cask
