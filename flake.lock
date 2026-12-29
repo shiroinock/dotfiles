@@ -64,11 +64,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796575246,
-        "narHash": "sha256-gcmKqt+tpebt5nVJqbn3hxNj7NRcACWge9228XWkE3M=",
+        "lastModified": 1798566973,
+        "narHash": "sha256-gG+IiEmCm1rtRjjvmEE/0YtqyB9rIvGcwvOzzsDOTlk=",
         "owner": "shiroinock",
         "repo": "lievre-fonts",
-        "rev": "8c97370192df9ebc0feaf51ff76c18f3482e50a8",
+        "rev": "209cab04b0d412711da758a521b10aa01bcd71c1",
         "type": "github"
       },
       "original": {
