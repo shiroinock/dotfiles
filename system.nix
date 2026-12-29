@@ -10,6 +10,9 @@
     automatic = true;
     options = "--delete-older-than 14d";
   };
+  # Nix のビルドと検査を、人が触っているアプリより後に回す(Mac が空いていれば、速さはほとんど変わらない)。
+  # nix.daemonProcessType = "Background" は、省電力のコアだけに閉じ込められて検査が大きく遅れうるので使わない。
+  launchd.daemons.nix-daemon.serviceConfig.Nice = 10;
   nixpkgs.config.allowUnfree = true;
 
   # eMudhra intermediate CA compromise (2026-10)
