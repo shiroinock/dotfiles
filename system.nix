@@ -1,4 +1,4 @@
-{ pkgs, ... }: {
+{ pkgs, lievreTerm, ... }: {
   # プライマリユーザー
   system.primaryUser = "shiroino";
 
@@ -24,6 +24,8 @@
   # Fonts
   fonts.packages = with pkgs; [
     plemoljp-nf
+    # 端末の字体。PlemolJP は ⌘ が全角の幅で、端末では次の字に重なる
+    lievreTerm
   ];
 
   # Homebrew（GUI アプリ用）

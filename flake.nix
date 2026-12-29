@@ -16,6 +16,11 @@
       url = "github:shiroinock/subscope";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # 端末の字体(system.nix の fonts.packages と config/ghostty)
+    lievre-fonts = {
+      url = "github:shiroinock/lievre-fonts";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # 資料の置き場の CLI と、その launchd の設定(terrier.nix)
     terrier = {
       url = "github:shiroinock/terrier";
@@ -23,13 +28,14 @@
     };
   };
 
-  outputs = { nixpkgs, nix-darwin, home-manager, subscope, terrier, ... }: {
+  outputs = { nixpkgs, nix-darwin, home-manager, subscope, lievre-fonts, terrier, ... }: {
     # gh の包み(ghtkn.nix)の判定の試験。gh と ghtkn を偽物に差し替えて流す
     checks.aarch64-darwin.gh-ghtkn =
       nixpkgs.legacyPackages.aarch64-darwin.callPackage ./scripts/gh-ghtkn-check.nix { };
 
     darwinConfigurations."MacBook-Air" = nix-darwin.lib.darwinSystem {
       system = "aarch64-darwin";
+      specialArgs.lievreTerm = lievre-fonts.packages.aarch64-darwin.lievre-term-jp-nf;
       modules = [
         ./system.nix
         terrier.darwinModules.default
