@@ -122,9 +122,6 @@ in
     # gh は ghtkn.nix の包み
     gitleaks
 
-    # GUI アプリ（Nix管理）
-    kando
-
     # エディタ
     neovim
 
