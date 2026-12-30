@@ -123,7 +123,6 @@ in
     gitleaks
 
     # GUI アプリ（Nix管理）
-    kando
 
     # エディタ
     neovim
