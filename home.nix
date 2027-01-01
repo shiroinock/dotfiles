@@ -76,8 +76,6 @@ in
     GIT_SSL_CAINFO = "/etc/ssl/certs/ca-certificates.crt";
     REQUESTS_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
     PIP_CERT = "/etc/ssl/certs/ca-certificates.crt";
-    # rust-analyzer が標準ライブラリのソースを読む場所
-    RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
   };
 
   # subscope:開発系サブスクのクオータの使い方を測る。消費率は窓ごとの余りを見るためにこまめに、
@@ -136,6 +134,12 @@ in
     # Claude Code の rust-analyzer-lsp プラグインが PATH から rust-analyzer を起動する。
     # rust-analyzer は cargo metadata を呼ぶので、cargo と rustc も PATH に要る
     # (各リポジトリの devShell の外で起動した Claude Code でも動くようにする)。
+    # 標準ライブラリのソースの場所(RUST_SRC_PATH)は、rust-analyzer のラッパーが自分の
+    # ビルドに合うものを既定にするので、home.sessionVariables には書かない(書くと、開いたままの
+    # シェルや devShell に古い場所が残る)。
+    # devShell の Rust のバージョンがここと違うリポジトリでは、ここの rust-analyzer が
+    # devShell の cargo・rustc と組になり、標準ライブラリの診断が合わないことがある。
+    # そのリポジトリでは、devShell に rust-analyzer を入れる(PATH で先に見つかる)。
     rust-analyzer
     cargo
     rustc
