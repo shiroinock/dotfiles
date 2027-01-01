@@ -46,6 +46,8 @@
       "azookey"
       "blender"
       "ghostty"
+      # 動画プレーヤー。QuickTime Player が再生できない AV1・VP9・mkv を再生する(M2 には AV1 のハードウェアデコードが無い)
+      "iina"
       "karabiner-elements"
       # bare "orca" is the unrelated Plotly cask
       "stablyai/orca/orca"
