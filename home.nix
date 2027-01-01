@@ -140,6 +140,11 @@ in
     # devShell の Rust のバージョンがここと違うリポジトリでは、ここの rust-analyzer が
     # devShell の cargo・rustc と組になり、標準ライブラリの診断が合わないことがある。
     # そのリポジトリでは、devShell に rust-analyzer を入れる(PATH で先に見つかる)。
+    # devShell の外で起動した Claude Code では、rust-analyzer が、ここの cargo・rustc で
+    # cargo metadata と cargo check を実行する。リポジトリが固定した Rust のバージョン
+    # (rust-toolchain.toml や devShell のもの)は見ないので、それより新しい Rust や nightly が
+    # 要るリポジトリでは、診断が devShell のビルドと合わず、target/ に別のバージョンの成果物もできる。
+    # そのリポジトリでは、Claude Code を nix develop の中で起動する。
     rust-analyzer
     cargo
     rustc
