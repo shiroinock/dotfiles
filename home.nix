@@ -76,6 +76,8 @@ in
     GIT_SSL_CAINFO = "/etc/ssl/certs/ca-certificates.crt";
     REQUESTS_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
     PIP_CERT = "/etc/ssl/certs/ca-certificates.crt";
+    # rust-analyzer が標準ライブラリのソースを読む場所
+    RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
   };
 
   # subscope:開発系サブスクのクオータの使い方を測る。消費率は窓ごとの余りを見るためにこまめに、
@@ -131,6 +133,12 @@ in
     python3
     uv
     ruby_3_4
+    # Claude Code の rust-analyzer-lsp プラグインが PATH から rust-analyzer を起動する。
+    # rust-analyzer は cargo metadata を呼ぶので、cargo と rustc も PATH に要る
+    # (各リポジトリの devShell の外で起動した Claude Code でも動くようにする)。
+    rust-analyzer
+    cargo
+    rustc
     biome
     tenv
 
