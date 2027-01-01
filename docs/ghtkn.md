@@ -16,14 +16,18 @@ gh と git の GitHub の認証は、[ghtkn](https://github.com/suzuki-shunsuke/
 | `shiroinock/none` | 既定。決められない gh の操作、shiroinock 以外への書き込み | なし |
 | `shiroinock/read` | gh の読む操作、subscope の launchd のジョブ | Contents・Pull requests・Issues・Actions・Checks・Commit statuses・Metadata の Read。Account permissions の Plan の Read |
 | `shiroinock/git` | git の fetch・push(`git_owner: shiroinock`) | Contents・Workflows の Read and write、Metadata の Read |
-| `shiroinock/write` | gh の書く操作(持ち主が shiroinock) | Contents・Pull requests・Issues・Actions・Workflows の Read and write、Checks・Commit statuses・Metadata の Read |
+| `shiroinock/write` | gh の書く操作(持ち主が shiroinock) | Contents・Pull requests・Issues・Actions の Read and write、Metadata の Read(Workflows・Checks・Commit statuses は付けていない。下の「write の実際の設定」) |
 
 - Account permissions は read の Plan(Read)だけ。subscope が課金の明細(`GET /users/{user}/settings/billing/usage`)を読むのに要る([GitHub の文書](https://docs.github.com/en/rest/billing/usage)の「Get billing usage report for a user」。App のユーザーのトークンで使える)。ほかの App は Account permissions を持たない。Organization permissions はどの App も要らない。webhook は切ってよい。
 - どの App も「Enable Device Flow」を有効にし、「Expire user authorization tokens」は有効のまま(切ると期限の無いトークンになる)。
 - shiroinock のアカウントに入れる。git と write は **All repositories** で入れる(新しく作ったリポジトリやフォークに自動で入るように)。read も All repositories でよい。none は入れなくてもよい(入れても権限が無い)。
 - read の Commit statuses は、`gh pr checks` がコミットの status も読むため。
 - git の Workflows は、`.github/workflows/` を変えるコミットの push に要る(このリポジトリや Renovate のブランチなど、よくある)。
-- write の Contents は、`gh pr merge`・`pr update-branch`・`release create`・`repo sync`・`issue develop`(ブランチを作る)と、`gh api` での ref の書き換えに要る。Actions の書き込みは `run rerun`・`run cancel`・`workflow run`・`cache delete` に、Workflows は workflow のファイルを変える PR の merge に要る。外すと、その操作だけが 403 になる。
+- write の Contents は、`gh pr merge`・`pr update-branch`・`release create`・`repo sync`・`issue develop`(ブランチを作る)と、`gh api` での ref の書き換えに要る。Actions の書き込みは `run rerun`・`run cancel`・`workflow run`・`cache delete` に、外すと、その操作だけが 403 になる(Actions を付ける前は、`run rerun` が「Resource not accessible by integration」で失敗した)。
+- write の実際の設定(2027-01-02 に GitHub の App の画面で見た):Contents・Issues・Pull requests・Actions・Repository creation の Read and write と、Metadata の Read。
+  - Workflows は付けていない。無くても、workflow のファイルを変える PR の `gh pr merge`(shiroinock/life-platform#42)と、workflow の変更が入った main を取り込む `gh pr update-branch`(shiroinock/garenne#320)は通った。`gh api` で workflow のファイルを直に書き換える操作は試していない(付けていないので、403 になる見込み)。付けないほうが、書く側のトークンでできることが1つ少ない。
+  - Checks・Commit statuses の Read も付けていない。読む操作は read の App を使うので、困っていない。
+  - Repository creation の Read and write が付いている。下の「リポジトリの作成は App に載せていない」という説明と合っていない。外すか、説明を変えるかは、まだ決めていない。
 - client_id は秘密ではないので、`ghtkn.nix` の `clientIds` に書く。
 
 ## はじめに流すもの
