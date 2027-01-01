@@ -131,6 +131,23 @@ in
     python3
     uv
     ruby_3_4
+    # Claude Code の rust-analyzer-lsp プラグインが PATH から rust-analyzer を起動する。
+    # rust-analyzer は cargo metadata を呼ぶので、cargo と rustc も PATH に要る
+    # (各リポジトリの devShell の外で起動した Claude Code でも動くようにする)。
+    # 標準ライブラリのソースの場所(RUST_SRC_PATH)は、rust-analyzer のラッパーが自分の
+    # ビルドに合うものを既定にするので、home.sessionVariables には書かない(書くと、開いたままの
+    # シェルや devShell に古い場所が残る)。
+    # devShell の Rust のバージョンがここと違うリポジトリでは、ここの rust-analyzer が
+    # devShell の cargo・rustc と組になり、標準ライブラリの診断が合わないことがある。
+    # そのリポジトリでは、devShell に rust-analyzer を入れる(PATH で先に見つかる)。
+    # devShell の外で起動した Claude Code では、rust-analyzer が、ここの cargo・rustc で
+    # cargo metadata と cargo check を実行する。リポジトリが固定した Rust のバージョン
+    # (rust-toolchain.toml や devShell のもの)は見ないので、それより新しい Rust や nightly が
+    # 要るリポジトリでは、診断が devShell のビルドと合わず、target/ に別のバージョンの成果物もできる。
+    # そのリポジトリでは、Claude Code を nix develop の中で起動する。
+    rust-analyzer
+    cargo
+    rustc
     biome
     tenv
 
