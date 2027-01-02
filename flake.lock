@@ -181,11 +181,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798844312,
-        "narHash": "sha256-KCbdPnv9vHQ2L0UD3OyQSk1pjV1jYKTZSy06vbWPSPI=",
+        "lastModified": 1798854319,
+        "narHash": "sha256-ZuikncpR+Wpg03EzCmzuUlIbJy/rdHg7/tBPCqxiTJQ=",
         "owner": "shiroinock",
         "repo": "terrier",
-        "rev": "05cfdf295402d6d0e619bfc44e849c6e69877912",
+        "rev": "99d3bc8a0832157fb4a3d0fca5a74ace7b4b7ab0",
         "type": "github"
       },
       "original": {
